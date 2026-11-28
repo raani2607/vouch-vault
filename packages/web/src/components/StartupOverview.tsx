@@ -35,6 +35,7 @@ export function StartupOverview({
   onRefresh,
   onNavigateCreate,
   onResumeStartup,
+  onDistribute,
   onLookupStartup,
 }: {
   connected: boolean;
@@ -50,6 +51,12 @@ export function StartupOverview({
   onRefresh: () => void;
   onNavigateCreate: () => void;
   onResumeStartup: (startup: StartupData) => void;
+  onDistribute: (
+    startup: StartupData,
+    bucketIndex: 0 | 1 | 2,
+    recipient: string,
+    amount: string,
+  ) => void;
   onLookupStartup: (query: string) => Promise<void>;
 }) {
   const [directoryTab, setDirectoryTab] = useState<"managed" | "all">(
@@ -58,6 +65,8 @@ export function StartupOverview({
   const [lookupInput, setLookupInput] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
+  const [distributionRecipient, setDistributionRecipient] = useState("");
+  const [distributionAmount, setDistributionAmount] = useState("");
 
   const visibleList =
     directoryTab === "managed" && connected ? startups : discoveredStartups;
@@ -425,6 +434,9 @@ export function StartupOverview({
               {current.vaults.map((vault, i) => {
                 const meta = BUCKET_METADATA[i]!;
                 const allocated = allocatedAmounts[i] ?? 0n;
+                const distributed =
+                  i < 3 ? uint(current.ledger.distributed[i]!) : 0n;
+                const remainingAllocation = allocated - distributed;
                 const isInitialized =
                   vault !== "11111111111111111111111111111111";
                 return (
@@ -449,6 +461,61 @@ export function StartupOverview({
                       {formatUnits(allocated, current.ledger.decimals)}{" "}
                       allocated
                     </small>
+                    {i < 3 && (
+                      <small>
+                        Distributed{" "}
+                        {formatUnits(distributed, current.ledger.decimals)} ·
+                        remaining declared allocation{" "}
+                        {formatUnits(
+                          remainingAllocation,
+                          current.ledger.decimals,
+                        )}
+                      </small>
+                    )}
+                    {i < 3 && currentStage === "finalized" && isOwner && (
+                      <div className="distribution-form">
+                        <input
+                          aria-label={`${meta.label} recipient wallet`}
+                          placeholder="Recipient wallet address"
+                          value={distributionRecipient}
+                          onChange={(event) =>
+                            setDistributionRecipient(event.target.value)
+                          }
+                        />
+                        <input
+                          aria-label={`${meta.label} amount`}
+                          placeholder="Amount in tokens"
+                          inputMode="decimal"
+                          value={distributionAmount}
+                          onChange={(event) =>
+                            setDistributionAmount(event.target.value)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="quiet"
+                          disabled={
+                            busy ||
+                            !distributionRecipient ||
+                            !distributionAmount
+                          }
+                          onClick={() =>
+                            onDistribute(
+                              current,
+                              i as 0 | 1 | 2,
+                              distributionRecipient,
+                              distributionAmount,
+                            )
+                          }
+                        >
+                          Distribute from {meta.shortLabel}
+                        </button>
+                        <small>
+                          Founder-authorized · limited to declared allocation ·
+                          recipient and amount are public
+                        </small>
+                      </div>
+                    )}
                     {isInitialized ? (
                       <>
                         <small className="detail-row">
@@ -487,8 +554,10 @@ export function StartupOverview({
               })}
             </div>
             <div className="smallnote" style={{ marginTop: 12 }}>
-              Market inventory is isolated in a program-controlled PDA vault and
-              cannot be arbitrarily withdrawn by the founder authority.
+              The founder may distribute the market, startup, and community
+              buckets to any token account for this mint, up to each bucket’s
+              declared allocation. The locked reserve can only fund vesting
+              escrows.
             </div>
           </>
         )}
@@ -669,6 +738,46 @@ export function StartupOverview({
                         </span>{" "}
                         · {row.source ?? "RPC discovered"}
                       </small>
+                      {row.events
+                        .filter(
+                          (event) => event.name === "AllocationDistributed",
+                        )
+                        .map((event) => {
+                          const recipient = String(event.data.recipient ?? "");
+                          const destination = String(
+                            event.data.destination ?? "",
+                          );
+                          return (
+                            <small key={recipient + destination}>
+                              Distribution · {String(event.data.amount ?? "?")}{" "}
+                              base units to{" "}
+                              {recipient ? (
+                                <a
+                                  href={EXPLORER(recipient)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {shorten(recipient, 8, 6)} ↗
+                                </a>
+                              ) : (
+                                "unknown recipient"
+                              )}
+                              {destination ? (
+                                <>
+                                  {" "}
+                                  · token account{" "}
+                                  <a
+                                    href={EXPLORER(destination)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {shorten(destination, 8, 6)} ↗
+                                  </a>
+                                </>
+                              ) : null}
+                            </small>
+                          );
+                        })}
                     </div>
                     <div className="inline">
                       <CopyButton

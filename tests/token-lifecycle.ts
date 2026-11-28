@@ -362,6 +362,65 @@ describe("VouchVault local validator token lifecycle", () => {
     assert.isNull(finalizedMint.freezeAuthority);
     const state = await program.account.startupConfig.fetch(startup);
     assert.equal(Object.keys(state.state as object)[0], "finalized");
+    const recipient = Keypair.generate();
+    const recipientToken = await createAccount(
+      provider.connection,
+      payer,
+      mint,
+      recipient.publicKey,
+    );
+    const distributionAccounts = {
+      startupAuthority: provider.wallet.publicKey,
+      startupConfig: startup,
+      allocationLedger: ledger,
+      vaultAuthority: auth,
+      mint,
+      marketVault: market!,
+      startupReserveVault: startupReserve!,
+      communityReserveVault: community!,
+      destination: recipientToken,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    };
+    const unauthorizedFounder = Keypair.generate();
+    await expectFailure(
+      program.methods
+        .distributeAllocation({ marketInventory: {} }, new BN(20))
+        .accountsStrict({
+          ...distributionAccounts,
+          startupAuthority: unauthorizedFounder.publicKey,
+        })
+        .signers([unauthorizedFounder])
+        .rpc(),
+    );
+    await expectFailure(
+      program.methods
+        .distributeAllocation({ marketInventory: {} }, new BN(500_001))
+        .accountsStrict(distributionAccounts)
+        .rpc(),
+      "DistributionLimit",
+    );
+    const distributionSig = await program.methods
+      .distributeAllocation({ marketInventory: {} }, new BN(20))
+      .accountsStrict(distributionAccounts)
+      .rpc();
+    assert.isString(distributionSig);
+    assert.equal(
+      (await getAccount(provider.connection, recipientToken)).amount,
+      20n,
+    );
+    assert.equal(
+      (await getAccount(provider.connection, market!)).amount,
+      499_980n,
+    );
+    const updatedLedger = await program.account.allocationLedger.fetch(ledger);
+    assert.equal(updatedLedger.distributed[0].toNumber(), 20);
+    await expectFailure(
+      program.methods
+        .distributeAllocation({ lockedReserve: {} }, new BN(1))
+        .accountsStrict(distributionAccounts)
+        .rpc(),
+      "InvalidDistribution",
+    );
     await expectFailure(
       program.methods
         .fundAllocations()

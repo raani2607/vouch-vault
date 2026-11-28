@@ -1271,6 +1271,27 @@ h1 {
   font-weight: 700;
 }
 
+.distribution-form {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.distribution-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  color: var(--text);
+  background: #0c100f;
+  border: 1px solid #37423d;
+  border-radius: 6px;
+}
+
+.distribution-form small {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 .vault label {
   color: var(--muted);
   font-size: 11px;

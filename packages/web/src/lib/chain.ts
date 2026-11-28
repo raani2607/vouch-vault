@@ -46,7 +46,8 @@ export const STARTUP_MINT_OFFSET = 72;
 export const VESTING_STARTUP_OFFSET = 8;
 export const VESTING_BENEFICIARY_OFFSET = 104;
 
-export type StartupConfigAccount = IdlAccounts<VouchvaultToken>["startupConfig"];
+export type StartupConfigAccount =
+  IdlAccounts<VouchvaultToken>["startupConfig"];
 export type AllocationLedgerAccount =
   IdlAccounts<VouchvaultToken>["allocationLedger"];
 export type VestingScheduleAccount =
@@ -883,6 +884,69 @@ export async function createSchedule(
     },
   );
   return { ...vest, signature: sig };
+}
+
+export async function distributeAllocation(
+  wallet: Wallet,
+  startup: StartupData,
+  bucketIndex: 0 | 1 | 2,
+  recipientOwner: PublicKey,
+  amount: bigint,
+) {
+  await ready();
+  if (!startup.config.authority.equals(wallet.publicKey))
+    throw new Error(
+      "Only the startup authority can distribute this allocation.",
+    );
+  if (amount <= 0n) throw new Error("Distribution amount must be positive.");
+  const client = program(wallet);
+  const destination = await getAssociatedTokenAddress(
+    startup.config.mint,
+    recipientOwner,
+  );
+  const buckets = [
+    "marketInventory",
+    "startupReserve",
+    "communityReserve",
+  ] as const;
+  const txBuild = await client.methods
+    .distributeAllocation(
+      { [buckets[bucketIndex]]: {} } as never,
+      serializeU64(amount),
+    )
+    .accountsStrict({
+      startupAuthority: wallet.publicKey,
+      startupConfig: startup.address,
+      allocationLedger: (
+        await deriveStartup(
+          wallet.publicKey,
+          Uint8Array.from(startup.config.startupId),
+        )
+      ).ledger,
+      vaultAuthority: startup.vaultAuthority,
+      mint: startup.config.mint,
+      marketVault: new PublicKey(startup.vaults[0]!),
+      startupReserveVault: new PublicKey(startup.vaults[1]!),
+      communityReserveVault: new PublicKey(startup.vaults[2]!),
+      destination,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .instruction();
+  const signature = await tx(wallet, async () => {
+    const transaction = new Transaction().add(
+      createAssociatedTokenAccountIdempotentInstruction(
+        wallet.publicKey,
+        destination,
+        recipientOwner,
+        startup.config.mint,
+        TOKEN_PROGRAM_ID,
+        ASSOCIATED_TOKEN_PROGRAM_ID,
+      ),
+      await txBuild,
+    );
+    return transaction;
+  });
+  return { signature, destination };
 }
 
 export async function activateSchedule(

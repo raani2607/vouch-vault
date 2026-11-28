@@ -10,6 +10,7 @@ import {
   claimSchedule,
   connection,
   createSchedule,
+  distributeAllocation,
   createStartup,
   fetchStartupByAddressOrMint,
   listPublicStartups,
@@ -386,6 +387,36 @@ export default function Home() {
       return result.signatures;
     });
 
+  const handleDistributeAllocation = (
+    startup: StartupData,
+    bucketIndex: 0 | 1 | 2,
+    recipient: string,
+    amountInput: string,
+  ) =>
+    run(async () => {
+      if (!signer) throw new Error("Connect the startup authority wallet.");
+      const recipientKey = parsePublicKey(recipient);
+      const amount = toBaseUnits(amountInput, startup.ledger.decimals);
+      const declared = [
+        uint(startup.ledger.allocations.marketInventory),
+        uint(startup.ledger.allocations.startupReserve),
+        uint(startup.ledger.allocations.communityReserve),
+      ][bucketIndex]!;
+      const distributed = uint(startup.ledger.distributed[bucketIndex]);
+      if (amount <= 0n || amount > declared - distributed)
+        throw new Error("Amount exceeds the remaining declared allocation.");
+      setStep("Preparing allocation distribution");
+      const result = await distributeAllocation(
+        signer,
+        startup,
+        bucketIndex,
+        recipientKey,
+        amount,
+      );
+      trackSignature(result.signature);
+      return [result.signature];
+    });
+
   const handleLookupStartup = async (query: string) => {
     const found = await fetchStartupByAddressOrMint(query);
     if (!found) {
@@ -597,6 +628,7 @@ export default function Home() {
           onRefresh={() => void refresh()}
           onNavigateCreate={() => setView("create")}
           onResumeStartup={handleResumeStartup}
+          onDistribute={handleDistributeAllocation}
           onLookupStartup={handleLookupStartup}
         />
       )}

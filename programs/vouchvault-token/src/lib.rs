@@ -42,6 +42,7 @@ pub mod vouchvault_token {
         ledger.vaults = [Pubkey::default(); 4];
         ledger.vault_mask = 0;
         ledger.locked_amount_assigned = 0;
+        ledger.distributed = [0; 3];
         ledger.finalized_at = 0;
         ledger.bump = ctx.bumps.allocation_ledger;
         token::initialize_mint2(
@@ -154,6 +155,76 @@ pub mod vouchvault_token {
             startup: ctx.accounts.startup_config.key(),
             mint: ctx.accounts.mint.key(),
             total_supply: ctx.accounts.mint.supply
+        });
+        Ok(())
+    }
+
+    /// Founder may distribute only the three non-vesting allocations, up to
+    /// each bucket's declared amount. Every transfer is tied to the canonical
+    /// vault and recorded cumulatively in the allocation ledger.
+    pub fn distribute_allocation(
+        ctx: Context<DistributeAllocation>,
+        bucket: AllocationBucket,
+        amount: u64,
+    ) -> Result<()> {
+        require!(
+            ctx.accounts.startup_config.state == LifecycleState::Finalized,
+            VouchVaultError::InvalidState
+        );
+        require!(amount > 0, VouchVaultError::InvalidDistribution);
+        let index = bucket.index();
+        require!(index < 3, VouchVaultError::InvalidDistribution);
+        let (vault, declared, distributed) = match bucket {
+            AllocationBucket::MarketInventory => (
+                &ctx.accounts.market_vault,
+                ctx.accounts.allocation_ledger.allocations.market_inventory,
+                &mut ctx.accounts.allocation_ledger.distributed[0],
+            ),
+            AllocationBucket::StartupReserve => (
+                &ctx.accounts.startup_reserve_vault,
+                ctx.accounts.allocation_ledger.allocations.startup_reserve,
+                &mut ctx.accounts.allocation_ledger.distributed[1],
+            ),
+            AllocationBucket::CommunityReserve => (
+                &ctx.accounts.community_reserve_vault,
+                ctx.accounts.allocation_ledger.allocations.community_reserve,
+                &mut ctx.accounts.allocation_ledger.distributed[2],
+            ),
+            AllocationBucket::LockedReserve => return err!(VouchVaultError::InvalidDistribution),
+        };
+        let next = distributed
+            .checked_add(amount)
+            .ok_or(VouchVaultError::Arithmetic)?;
+        require!(next <= declared, VouchVaultError::DistributionLimit);
+        let authority = ctx.accounts.startup_config.authority;
+        let startup_id = ctx.accounts.startup_config.startup_id;
+        let bump = [ctx.accounts.startup_config.authority_bump];
+        let seeds: &[&[u8]] = &[b"mint-authority", authority.as_ref(), &startup_id, &bump];
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.key(),
+                Transfer {
+                    from: vault.to_account_info(),
+                    to: ctx.accounts.destination.to_account_info(),
+                    authority: ctx.accounts.vault_authority.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+        )?;
+        *distributed = next;
+        emit!(AllocationDistributed {
+            startup: ctx.accounts.startup_config.key(),
+            bucket,
+            source: vault.key(),
+            destination: ctx.accounts.destination.key(),
+            recipient: ctx.accounts.destination.owner,
+            mint: ctx.accounts.mint.key(),
+            amount,
+            cumulative_distributed: next,
+            remaining_allocation: declared
+                .checked_sub(next)
+                .ok_or(VouchVaultError::Arithmetic)?,
         });
         Ok(())
     }
@@ -380,8 +451,11 @@ fn vested_amount(s: &VestingSchedule, now: i64) -> Result<u64> {
     if now >= s.end_ts {
         return Ok(s.total_locked);
     }
-    let elapsed = u128::try_from(now.checked_sub(s.start_ts).ok_or(VouchVaultError::Timestamp)?)
-        .map_err(|_| error!(VouchVaultError::Timestamp))?;
+    let elapsed = u128::try_from(
+        now.checked_sub(s.start_ts)
+            .ok_or(VouchVaultError::Timestamp)?,
+    )
+    .map_err(|_| error!(VouchVaultError::Timestamp))?;
     let duration = u128::try_from(
         s.end_ts
             .checked_sub(s.start_ts)
@@ -522,6 +596,30 @@ pub struct FinalizeStartup<'info> {
     pub clock: Sysvar<'info, Clock>,
 }
 #[derive(Accounts)]
+#[instruction(bucket: AllocationBucket)]
+pub struct DistributeAllocation<'info> {
+    #[account(address=startup_config.authority)]
+    pub startup_authority: Signer<'info>,
+    #[account(seeds=[b"startup", startup_authority.key().as_ref(), &startup_config.startup_id], bump=startup_config.bump)]
+    pub startup_config: Account<'info, StartupConfig>,
+    #[account(mut, seeds=[b"allocation", startup_config.authority.as_ref(), &startup_config.startup_id], bump=allocation_ledger.bump, constraint=allocation_ledger.startup==startup_config.key())]
+    pub allocation_ledger: Account<'info, AllocationLedger>,
+    /// CHECK: Canonical PDA owns all three distributable vaults.
+    #[account(seeds=[b"mint-authority", startup_config.authority.as_ref(), &startup_config.startup_id], bump=startup_config.authority_bump)]
+    pub vault_authority: UncheckedAccount<'info>,
+    #[account(address=startup_config.mint)]
+    pub mint: Account<'info, Mint>,
+    #[account(mut, address=allocation_ledger.vaults[0], token::mint=mint, token::authority=vault_authority)]
+    pub market_vault: Account<'info, TokenAccount>,
+    #[account(mut, address=allocation_ledger.vaults[1], token::mint=mint, token::authority=vault_authority)]
+    pub startup_reserve_vault: Account<'info, TokenAccount>,
+    #[account(mut, address=allocation_ledger.vaults[2], token::mint=mint, token::authority=vault_authority)]
+    pub community_reserve_vault: Account<'info, TokenAccount>,
+    #[account(mut, token::mint=mint)]
+    pub destination: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
+}
+#[derive(Accounts)]
 #[instruction(schedule_id: [u8; 32])]
 pub struct CreateVestingSchedule<'info> {
     #[account(mut, address=startup_config.authority)]
@@ -591,6 +689,7 @@ pub struct AllocationLedger {
     pub vaults: [Pubkey; 4],
     pub vault_mask: u8,
     pub locked_amount_assigned: u64,
+    pub distributed: [u64; 3],
     pub finalized_at: i64,
     pub bump: u8,
 }
@@ -674,6 +773,19 @@ pub struct VestingClaimed {
     pub timestamp: i64,
 }
 
+#[event]
+pub struct AllocationDistributed {
+    pub startup: Pubkey,
+    pub bucket: AllocationBucket,
+    pub source: Pubkey,
+    pub destination: Pubkey,
+    pub recipient: Pubkey,
+    pub mint: Pubkey,
+    pub amount: u64,
+    pub cumulative_distributed: u64,
+    pub remaining_allocation: u64,
+}
+
 #[error_code]
 pub enum VouchVaultError {
     #[msg("Supply must be greater than zero.")]
@@ -712,6 +824,10 @@ pub enum VouchVaultError {
     NothingToClaim,
     #[msg("Timestamp is outside the valid range.")]
     Timestamp,
+    #[msg("Distribution amount or allocation bucket is invalid.")]
+    InvalidDistribution,
+    #[msg("Distribution exceeds the bucket's declared allocation.")]
+    DistributionLimit,
 }
 
 #[cfg(test)]

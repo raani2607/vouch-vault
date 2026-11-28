@@ -8,7 +8,16 @@
   "instructions": [
     {
       "name": "activate_vesting_schedule",
-      "discriminator": [203, 15, 249, 2, 34, 171, 253, 14],
+      "discriminator": [
+        203,
+        15,
+        249,
+        2,
+        34,
+        171,
+        253,
+        14
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -26,7 +35,16 @@
     },
     {
       "name": "claim_vested",
-      "discriminator": [208, 190, 166, 114, 203, 225, 140, 208],
+      "discriminator": [
+        208,
+        190,
+        166,
+        114,
+        203,
+        225,
+        140,
+        208
+      ],
       "accounts": [
         {
           "name": "beneficiary",
@@ -57,7 +75,16 @@
     },
     {
       "name": "create_allocation_vault",
-      "discriminator": [14, 38, 250, 75, 9, 154, 140, 32],
+      "discriminator": [
+        14,
+        38,
+        250,
+        75,
+        9,
+        154,
+        140,
+        32
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -108,7 +135,16 @@
     },
     {
       "name": "create_vesting_schedule",
-      "discriminator": [195, 30, 184, 253, 77, 154, 187, 66],
+      "discriminator": [
+        195,
+        30,
+        184,
+        253,
+        77,
+        154,
+        187,
+        66
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -140,7 +176,15 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [118, 101, 115, 116, 105, 110, 103]
+                "value": [
+                  118,
+                  101,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103
+                ]
               },
               {
                 "kind": "account",
@@ -164,7 +208,19 @@
               {
                 "kind": "const",
                 "value": [
-                  118, 101, 115, 116, 105, 110, 103, 45, 101, 115, 99, 114, 111,
+                  118,
+                  101,
+                  115,
+                  116,
+                  105,
+                  110,
+                  103,
+                  45,
+                  101,
+                  115,
+                  99,
+                  114,
+                  111,
                   119
                 ]
               },
@@ -196,7 +252,10 @@
         {
           "name": "schedule_id",
           "type": {
-            "array": ["u8", 32]
+            "array": [
+              "u8",
+              32
+            ]
           }
         },
         {
@@ -218,8 +277,88 @@
       ]
     },
     {
+      "name": "distribute_allocation",
+      "docs": [
+        "Founder may distribute only the three non-vesting allocations, up to",
+        "each bucket's declared amount. Every transfer is tied to the canonical",
+        "vault and recorded cumulatively in the allocation ledger."
+      ],
+      "discriminator": [
+        251,
+        14,
+        0,
+        93,
+        96,
+        31,
+        167,
+        90
+      ],
+      "accounts": [
+        {
+          "name": "startup_authority",
+          "signer": true
+        },
+        {
+          "name": "startup_config"
+        },
+        {
+          "name": "allocation_ledger",
+          "writable": true
+        },
+        {
+          "name": "vault_authority"
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "market_vault",
+          "writable": true
+        },
+        {
+          "name": "startup_reserve_vault",
+          "writable": true
+        },
+        {
+          "name": "community_reserve_vault",
+          "writable": true
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "bucket",
+          "type": {
+            "defined": {
+              "name": "AllocationBucket"
+            }
+          }
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "finalize_startup",
-      "discriminator": [8, 46, 173, 0, 87, 129, 178, 89],
+      "discriminator": [
+        8,
+        46,
+        173,
+        0,
+        87,
+        129,
+        178,
+        89
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -266,7 +405,16 @@
     },
     {
       "name": "fund_allocations",
-      "discriminator": [150, 106, 124, 75, 134, 232, 63, 59],
+      "discriminator": [
+        150,
+        106,
+        124,
+        75,
+        134,
+        232,
+        63,
+        59
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -313,7 +461,16 @@
     },
     {
       "name": "initialize_startup",
-      "discriminator": [205, 176, 227, 193, 94, 24, 25, 40],
+      "discriminator": [
+        205,
+        176,
+        227,
+        193,
+        94,
+        24,
+        25,
+        40
+      ],
       "accounts": [
         {
           "name": "startup_authority",
@@ -327,7 +484,15 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [115, 116, 97, 114, 116, 117, 112]
+                "value": [
+                  115,
+                  116,
+                  97,
+                  114,
+                  116,
+                  117,
+                  112
+                ]
               },
               {
                 "kind": "account",
@@ -347,7 +512,18 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [97, 108, 108, 111, 99, 97, 116, 105, 111, 110]
+                "value": [
+                  97,
+                  108,
+                  108,
+                  111,
+                  99,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
               },
               {
                 "kind": "account",
@@ -367,7 +543,19 @@
               {
                 "kind": "const",
                 "value": [
-                  109, 105, 110, 116, 45, 97, 117, 116, 104, 111, 114, 105, 116,
+                  109,
+                  105,
+                  110,
+                  116,
+                  45,
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
                   121
                 ]
               },
@@ -389,7 +577,12 @@
             "seeds": [
               {
                 "kind": "const",
-                "value": [109, 105, 110, 116]
+                "value": [
+                  109,
+                  105,
+                  110,
+                  116
+                ]
               },
               {
                 "kind": "account",
@@ -419,7 +612,10 @@
         {
           "name": "startup_id",
           "type": {
-            "array": ["u8", 32]
+            "array": [
+              "u8",
+              32
+            ]
           }
         },
         {
@@ -444,45 +640,148 @@
   "accounts": [
     {
       "name": "AllocationLedger",
-      "discriminator": [53, 81, 62, 163, 68, 200, 187, 50]
+      "discriminator": [
+        53,
+        81,
+        62,
+        163,
+        68,
+        200,
+        187,
+        50
+      ]
     },
     {
       "name": "StartupConfig",
-      "discriminator": [45, 52, 20, 4, 50, 98, 169, 82]
+      "discriminator": [
+        45,
+        52,
+        20,
+        4,
+        50,
+        98,
+        169,
+        82
+      ]
     },
     {
       "name": "VestingSchedule",
-      "discriminator": [130, 200, 173, 148, 39, 75, 243, 147]
+      "discriminator": [
+        130,
+        200,
+        173,
+        148,
+        39,
+        75,
+        243,
+        147
+      ]
     }
   ],
   "events": [
     {
+      "name": "AllocationDistributed",
+      "discriminator": [
+        87,
+        196,
+        16,
+        213,
+        180,
+        19,
+        100,
+        225
+      ]
+    },
+    {
       "name": "AllocationVaultCreated",
-      "discriminator": [211, 159, 42, 143, 25, 116, 249, 6]
+      "discriminator": [
+        211,
+        159,
+        42,
+        143,
+        25,
+        116,
+        249,
+        6
+      ]
     },
     {
       "name": "AllocationsFunded",
-      "discriminator": [121, 218, 218, 42, 249, 90, 28, 161]
+      "discriminator": [
+        121,
+        218,
+        218,
+        42,
+        249,
+        90,
+        28,
+        161
+      ]
     },
     {
       "name": "StartupTokenCreated",
-      "discriminator": [219, 61, 123, 167, 172, 65, 162, 138]
+      "discriminator": [
+        219,
+        61,
+        123,
+        167,
+        172,
+        65,
+        162,
+        138
+      ]
     },
     {
       "name": "TokenInitializationFinalized",
-      "discriminator": [61, 230, 198, 176, 195, 230, 164, 255]
+      "discriminator": [
+        61,
+        230,
+        198,
+        176,
+        195,
+        230,
+        164,
+        255
+      ]
     },
     {
       "name": "VestingClaimed",
-      "discriminator": [166, 62, 135, 158, 137, 1, 85, 15]
+      "discriminator": [
+        166,
+        62,
+        135,
+        158,
+        137,
+        1,
+        85,
+        15
+      ]
     },
     {
       "name": "VestingScheduleActivated",
-      "discriminator": [157, 197, 89, 145, 189, 147, 168, 210]
+      "discriminator": [
+        157,
+        197,
+        89,
+        145,
+        189,
+        147,
+        168,
+        210
+      ]
     },
     {
       "name": "VestingScheduleCreated",
-      "discriminator": [234, 207, 231, 98, 6, 142, 111, 165]
+      "discriminator": [
+        234,
+        207,
+        231,
+        98,
+        6,
+        142,
+        111,
+        165
+      ]
     }
   ],
   "errors": [
@@ -575,6 +874,16 @@
       "code": 6017,
       "name": "Timestamp",
       "msg": "Timestamp is outside the valid range."
+    },
+    {
+      "code": 6018,
+      "name": "InvalidDistribution",
+      "msg": "Distribution amount or allocation bucket is invalid."
+    },
+    {
+      "code": 6019,
+      "name": "DistributionLimit",
+      "msg": "Distribution exceeds the bucket's declared allocation."
     }
   ],
   "types": [
@@ -623,6 +932,54 @@
       }
     },
     {
+      "name": "AllocationDistributed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "startup",
+            "type": "pubkey"
+          },
+          {
+            "name": "bucket",
+            "type": {
+              "defined": {
+                "name": "AllocationBucket"
+              }
+            }
+          },
+          {
+            "name": "source",
+            "type": "pubkey"
+          },
+          {
+            "name": "destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "cumulative_distributed",
+            "type": "u64"
+          },
+          {
+            "name": "remaining_allocation",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "AllocationLedger",
       "type": {
         "kind": "struct",
@@ -654,7 +1011,10 @@
           {
             "name": "vaults",
             "type": {
-              "array": ["pubkey", 4]
+              "array": [
+                "pubkey",
+                4
+              ]
             }
           },
           {
@@ -664,6 +1024,15 @@
           {
             "name": "locked_amount_assigned",
             "type": "u64"
+          },
+          {
+            "name": "distributed",
+            "type": {
+              "array": [
+                "u64",
+                3
+              ]
+            }
           },
           {
             "name": "finalized_at",
@@ -745,7 +1114,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -783,7 +1155,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -817,7 +1192,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -847,7 +1225,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -889,13 +1270,19 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
             "name": "schedule_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -949,7 +1336,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {
@@ -987,7 +1377,10 @@
           {
             "name": "startup_id",
             "type": {
-              "array": ["u8", 32]
+              "array": [
+                "u8",
+                32
+              ]
             }
           },
           {

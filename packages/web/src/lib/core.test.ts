@@ -45,7 +45,9 @@ describe("Devnet and wallet guards", () => {
   it("accepts only the selected cluster fingerprint", () => {
     expect(rpcUrlForCluster("devnet")).toBe("https://api.devnet.solana.com");
     expect(rpcUrlForCluster("localnet")).toBe("http://127.0.0.1:8899");
-    expect(() => rpcUrlForCluster("mainnet-beta")).toThrow(/VOUCHVAULT_CLUSTER/);
+    expect(() => rpcUrlForCluster("mainnet-beta")).toThrow(
+      /VOUCHVAULT_CLUSTER/,
+    );
     expect(() =>
       assertGenesisForCluster(
         "devnet",
@@ -235,6 +237,7 @@ describe("Generated client and transaction state", () => {
         "claim_vested",
         "create_allocation_vault",
         "create_vesting_schedule",
+        "distribute_allocation",
         "finalize_startup",
         "fund_allocations",
         "initialize_startup",
@@ -281,6 +284,7 @@ describe("Generated client and transaction state", () => {
         "vaults",
         "vault_mask",
         "locked_amount_assigned",
+        "distributed",
         "finalized_at",
         "bump",
       ],
