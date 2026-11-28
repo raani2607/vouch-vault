@@ -7,6 +7,7 @@ import {
   sanitizeDecimalInput,
   toBaseUnits,
 } from "@/lib/config";
+import { CheckIcon, ShieldCheckIcon } from "./Icons";
 
 const QUOTE_DECIMALS = 6;
 const PRESET_NOTIONALS = ["1000", "10000", "250000"] as const;
@@ -43,7 +44,10 @@ export function TreasurySimulator() {
               Reserve / 20% Risk &amp; Ops).
             </p>
           </div>
-          <span className="status ok">Checked bigint</span>
+          <span className="status ok">
+            <ShieldCheckIcon size={12} />
+            Checked bigint
+          </span>
         </div>
 
         <div className="fields">
@@ -66,7 +70,7 @@ export function TreasurySimulator() {
             ) : (
               <small>
                 Exact input in base units:{" "}
-                <span className="mono tabular">
+                <span className="mono tabular text-cyan">
                   {split ? split.grossNotional.toLocaleString() : "0"}
                 </span>{" "}
                 (1 USDC = 1,000,000 base units)
@@ -93,51 +97,79 @@ export function TreasurySimulator() {
 
         {split && (
           <>
-            <div className="review">
-              <span>Gross notional (Q)</span>
-              <b className="tabular">
-                {formatUnits(split.grossNotional, QUOTE_DECIMALS)} USDC (
-                {split.grossNotional.toLocaleString()} units)
-              </b>
-              <span>Effective net notional (Q - F)</span>
-              <b className="tabular">
-                {formatUnits(split.effectiveNetNotional, QUOTE_DECIMALS)} USDC (
-                {split.effectiveNetNotional.toLocaleString()} units)
-              </b>
-              <span>Total fee (F · 50 bps)</span>
-              <b className="tabular">
-                {formatUnits(split.totalFee, QUOTE_DECIMALS)} USDC (
-                {split.totalFee.toLocaleString()} units)
-              </b>
-              <span>LP fee retained (L · 30 bps)</span>
-              <b className="tabular">
-                {formatUnits(split.lpFee, QUOTE_DECIMALS)} USDC (
-                {split.lpFee.toLocaleString()} units)
-              </b>
-              <span>Protocol share (P · 20 bps)</span>
-              <b className="tabular">
-                {formatUnits(split.protocolFee, QUOTE_DECIMALS)} USDC (
-                {split.protocolFee.toLocaleString()} units)
-              </b>
+            <div className="flow-stages" aria-label="Fee waterfall breakdown">
+              <div className="flow-stage">
+                <div className="flow-stage-label">
+                  <span>Stage 1 · Gross Input (Q)</span>
+                  <span className="mono">50 bps total fee</span>
+                </div>
+                <div className="flow-split-row">
+                  <div className="flow-node">
+                    <span>Effective Net Notional (Q - F)</span>
+                    <strong className="tabular text-ok">
+                      {formatUnits(split.effectiveNetNotional, QUOTE_DECIMALS)}{" "}
+                      USDC
+                    </strong>
+                    <small>
+                      {split.effectiveNetNotional.toLocaleString()} base units
+                    </small>
+                  </div>
+                  <div className="flow-node">
+                    <span>Total Fee (F · floor(Q × 50 / 10,000))</span>
+                    <strong className="tabular text-cyan">
+                      {formatUnits(split.totalFee, QUOTE_DECIMALS)} USDC
+                    </strong>
+                    <small>{split.totalFee.toLocaleString()} base units</small>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flow-stage">
+                <div className="flow-stage-label">
+                  <span>Stage 2 · Fee Routing (F = L + P)</span>
+                  <span className="mono">30 bps LP / 20 bps Protocol</span>
+                </div>
+                <div className="flow-split-row">
+                  <div className="flow-node">
+                    <span>LP Fee Retained (L · F - P)</span>
+                    <strong className="tabular">
+                      {formatUnits(split.lpFee, QUOTE_DECIMALS)} USDC
+                    </strong>
+                    <small>{split.lpFee.toLocaleString()} base units</small>
+                  </div>
+                  <div className="flow-node">
+                    <span>Protocol Share (P · floor(Q × 20 / 10,000))</span>
+                    <strong className="tabular text-cyan">
+                      {formatUnits(split.protocolFee, QUOTE_DECIMALS)} USDC
+                    </strong>
+                    <small>
+                      {split.protocolFee.toLocaleString()} base units
+                    </small>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="notice" style={{ marginBottom: 0 }}>
-              <strong>EXACT REMAINDER CONSERVATION VERIFIED</strong>
-              <span>
-                L + P ={" "}
-                <span className="mono">
-                  {(split.lpFee + split.protocolFee).toLocaleString()}
-                </span>{" "}
-                = F · Growth + Reserve + Risk ={" "}
-                <span className="mono">
-                  {(
-                    split.growthTreasury +
-                    split.protocolReserve +
-                    split.riskOpsBuffer
-                  ).toLocaleString()}
-                </span>{" "}
-                = P
-              </span>
+            <div className="notice" style={{ marginTop: 14, marginBottom: 0 }}>
+              <div className="notice-content">
+                <CheckIcon size={14} className="text-ok" />
+                <strong>EXACT REMAINDER CONSERVATION VERIFIED</strong>
+                <span>
+                  L + P ={" "}
+                  <span className="mono">
+                    {(split.lpFee + split.protocolFee).toLocaleString()}
+                  </span>{" "}
+                  = F · Growth + Reserve + Risk ={" "}
+                  <span className="mono">
+                    {(
+                      split.growthTreasury +
+                      split.protocolReserve +
+                      split.riskOpsBuffer
+                    ).toLocaleString()}
+                  </span>{" "}
+                  = P
+                </span>
+              </div>
             </div>
           </>
         )}
@@ -152,29 +184,47 @@ export function TreasurySimulator() {
               &amp; Ops buffer so zero base units leak.
             </p>
           </div>
-          <span className="role-pill owner">Parity spec</span>
+          <span className="role-pill owner">Rust + TS Parity</span>
         </div>
 
         {split ? (
           <>
             <div className="alloc-viz" aria-label="Protocol share breakdown">
               <div className="alloc-stacked-bar">
-                <span className="alloc-segment alloc-market" style={{ width: "50%" }} />
-                <span className="alloc-segment alloc-startup" style={{ width: "30%" }} />
-                <span className="alloc-segment alloc-community" style={{ width: "20%" }} />
+                <span
+                  className="alloc-segment alloc-market"
+                  style={{ width: "50%" }}
+                />
+                <span
+                  className="alloc-segment alloc-startup"
+                  style={{ width: "30%" }}
+                />
+                <span
+                  className="alloc-segment alloc-community"
+                  style={{ width: "20%" }}
+                />
               </div>
               <div className="alloc-legend">
                 <span className="alloc-legend-item">
-                  <i className="alloc-swatch alloc-market" />
-                  Growth Treasury <b>50%</b>
+                  <span>
+                    <i className="alloc-swatch alloc-market" />
+                    Growth Treasury
+                  </span>
+                  <b className="mono">50%</b>
                 </span>
                 <span className="alloc-legend-item">
-                  <i className="alloc-swatch alloc-startup" />
-                  Protocol Reserve <b>30%</b>
+                  <span>
+                    <i className="alloc-swatch alloc-startup" />
+                    Protocol Reserve
+                  </span>
+                  <b className="mono">30%</b>
                 </span>
                 <span className="alloc-legend-item">
-                  <i className="alloc-swatch alloc-community" />
-                  Risk &amp; Ops <b>20%</b>
+                  <span>
+                    <i className="alloc-swatch alloc-community" />
+                    Risk &amp; Ops
+                  </span>
+                  <b className="mono">20%</b>
                 </span>
               </div>
             </div>
@@ -186,7 +236,9 @@ export function TreasurySimulator() {
                     <i className="alloc-swatch alloc-market" /> Builder Growth
                     Treasury (50%)
                   </label>
-                  <span className="vault-pct tabular">floor(P * 50 / 100)</span>
+                  <span className="vault-pct tabular mono">
+                    floor(P × 50 / 100)
+                  </span>
                 </div>
                 <strong className="tabular">
                   {formatUnits(split.growthTreasury, QUOTE_DECIMALS)} USDC
@@ -202,7 +254,9 @@ export function TreasurySimulator() {
                     <i className="alloc-swatch alloc-startup" /> Protocol
                     Sustainability Reserve (30%)
                   </label>
-                  <span className="vault-pct tabular">floor(P * 30 / 100)</span>
+                  <span className="vault-pct tabular mono">
+                    floor(P × 30 / 100)
+                  </span>
                 </div>
                 <strong className="tabular">
                   {formatUnits(split.protocolReserve, QUOTE_DECIMALS)} USDC
@@ -218,7 +272,9 @@ export function TreasurySimulator() {
                     <i className="alloc-swatch alloc-community" /> Risk &amp;
                     Operations Buffer (20% remainder)
                   </label>
-                  <span className="vault-pct tabular">P - Growth - Reserve</span>
+                  <span className="vault-pct tabular mono">
+                    P - Growth - Reserve
+                  </span>
                 </div>
                 <strong className="tabular">
                   {formatUnits(split.riskOpsBuffer, QUOTE_DECIMALS)} USDC

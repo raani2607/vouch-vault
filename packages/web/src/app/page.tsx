@@ -58,6 +58,16 @@ import {
 } from "@/components/VestingManager";
 import { TreasurySimulator } from "@/components/TreasurySimulator";
 import { Auditor } from "@/components/Auditor";
+import {
+  ArrowUpRightIcon,
+  CalculatorIcon,
+  ClockIcon,
+  DashboardIcon,
+  PlusCircleIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  XIcon,
+} from "@/components/Icons";
 
 type View = "overview" | "create" | "vesting" | "simulator" | "auditor";
 
@@ -86,6 +96,7 @@ export default function Home() {
   const [phase, setPhase] = useState<TransactionPhase>("idle");
   const [signatures, setSignatures] = useState<string[]>([]);
   const [now, setNow] = useState(BigInt(Math.floor(Date.now() / 1000)));
+  const [showEnvironmentNotice, setShowEnvironmentNotice] = useState(true);
 
   const prevWalletRef = useRef<string | null>(null);
 
@@ -542,37 +553,53 @@ export default function Home() {
 
       <section className="hero">
         <div>
-          <div className="eyebrow">Fixed supply · Auditable onchain</div>
+          <div className="eyebrow eyebrow-pill">
+            <SparklesIcon size={12} />
+            Fixed supply · Auditable onchain
+          </div>
           <h1>
             Verifiable capital,
             <br />
             accounted onchain.
           </h1>
           <p className="sub">
-            Create and inspect fixed-supply token allocations, manage
-            beneficiary vesting escrows through the VouchVault program, and
-            simulate deterministic growth treasury fee splits.
+            Launch fixed-supply token allocations, enforce immutable vesting
+            escrows, simulate growth treasury fee splits, and audit public
+            claims against Solana state.
           </p>
         </div>
         <div className="heroaside">
-          SOLANA STATE · OPTIONAL SERVER RESEARCH
-          <br />
-          <span className="mono">Anchor · SPL Token · Solana</span>
+          <strong>SOLANA STATE · OPTIONAL SERVER RESEARCH</strong>
+          <span className="mono text-cyan">Anchor · SPL Token · Solana</span>
           <br />
           Direct RPC &amp; Non-Custodial Signing
         </div>
       </section>
 
-      <div className="notice">
-        <strong>
-          {CLUSTER === "devnet" ? "DEVNET TEST ASSETS" : "LOCALNET DEVELOPMENT"}
-        </strong>
-        <span>
-          Tokens and SOL shown here have no monetary value. VouchVault Devnet
-          demonstrates fixed-supply lifecycle enforcement, vesting escrows, and
-          deterministic fee math.
-        </span>
-      </div>
+      {showEnvironmentNotice && (
+        <div className="notice">
+          <div className="notice-content">
+            <strong>
+              {CLUSTER === "devnet"
+                ? "DEVNET TEST ASSETS"
+                : "LOCALNET DEVELOPMENT"}
+            </strong>
+            <span>
+              Tokens and SOL shown here have no monetary value. VouchVault
+              demonstrates fixed-supply lifecycle enforcement, vesting escrows,
+              and deterministic fee math.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="dismiss-btn"
+            onClick={() => setShowEnvironmentNotice(false)}
+            aria-label="Dismiss environment notice"
+          >
+            <XIcon size={13} />
+          </button>
+        </div>
+      )}
 
       <NetworkStats
         rpcVerified={rpcVerified}
@@ -584,26 +611,51 @@ export default function Home() {
       />
 
       <nav className="tabs" aria-label="Workspace views">
-        {(["overview", "auditor", "create", "vesting", "simulator"] as View[]).map(
-          (item) => (
-            <button
-              type="button"
-              key={item}
-              className={`tab ${view === item ? "active" : ""}`}
-              onClick={() => setView(item)}
-            >
-              {item === "overview"
-                ? "Overview"
-                : item === "create"
-                  ? "Create startup token"
-                  : item === "vesting"
-                    ? "Vesting"
-                    : item === "simulator"
-                      ? "Treasury simulator"
-                      : "AI Auditor"}
-            </button>
-          ),
-        )}
+        {(
+          [
+            {
+              id: "overview",
+              label: "Overview",
+              icon: DashboardIcon,
+              badge: discoveredStartups.length || null,
+            },
+            {
+              id: "auditor",
+              label: "AI Auditor",
+              icon: ShieldCheckIcon,
+              badge: null,
+            },
+            {
+              id: "create",
+              label: "Create startup token",
+              icon: PlusCircleIcon,
+              badge: null,
+            },
+            {
+              id: "vesting",
+              label: "Vesting",
+              icon: ClockIcon,
+              badge: schedules.length || null,
+            },
+            {
+              id: "simulator",
+              label: "Treasury simulator",
+              icon: CalculatorIcon,
+              badge: null,
+            },
+          ] as const
+        ).map(({ id, label, icon: Icon, badge }) => (
+          <button
+            type="button"
+            key={id}
+            className={`tab ${view === id ? "active" : ""}`}
+            onClick={() => setView(id)}
+          >
+            <Icon size={15} />
+            <span>{label}</span>
+            {badge !== null && <span className="tab-badge">{badge}</span>}
+          </button>
+        ))}
       </nav>
 
       <StatusBanner
@@ -680,7 +732,9 @@ export default function Home() {
       )}
 
       {view === "simulator" && <TreasurySimulator />}
-      {view === "auditor" && <Auditor />}
+      {view === "auditor" && (
+        <Auditor activeMint={current ? current.config.mint.toBase58() : ""} />
+      )}
 
       <footer className="footer">
         <div>
@@ -688,15 +742,16 @@ export default function Home() {
           {CLUSTER === "devnet" ? "Devnet demonstration" : "Localnet mode"} · no
           financial value · zero off-chain custody
         </div>
-        <div>
+        <div className="inline">
           Program{" "}
           <a
-            className="mono"
+            className="mono inline"
             href={EXPLORER(PROGRAM_ID.toBase58())}
             target="_blank"
             rel="noreferrer"
           >
-            {shorten(PROGRAM_ID.toBase58(), 8, 7)} ↗
+            {shorten(PROGRAM_ID.toBase58(), 8, 7)}
+            <ArrowUpRightIcon size={12} />
           </a>{" "}
           ·{" "}
           <a className="mono" href={RPC_URL}>

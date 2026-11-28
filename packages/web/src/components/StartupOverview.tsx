@@ -20,6 +20,85 @@ import {
   getStartupLifecycleSteps,
 } from "@/lib/lifecycle";
 import { CopyButton } from "./CopyButton";
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  LockIcon,
+  RefreshIcon,
+  SearchIcon,
+  SendIcon,
+  ShieldCheckIcon,
+} from "./Icons";
+
+const RING_COLORS = ["#14F195", "#38BDF8", "#F59E0B", "#A855F7"] as const;
+
+type BucketFormState = Record<0 | 1 | 2, { recipient: string; amount: string }>;
+
+function AllocationDonut({
+  amounts,
+  total,
+}: {
+  amounts: bigint[];
+  total: bigint;
+}) {
+  const radius = 54;
+  const circumference = 2 * Math.PI * radius;
+  const segments = amounts.reduce<
+    { color: string; length: number; offset: number }[]
+  >((acc, amount, idx) => {
+    if (total <= 0n || amount <= 0n) return acc;
+    const prevOffset =
+      acc.length > 0
+        ? acc[acc.length - 1]!.offset + acc[acc.length - 1]!.length
+        : 0;
+    const share = Number((amount * 10_000n) / total) / 10_000;
+    const length = share * circumference;
+    acc.push({
+      color: RING_COLORS[idx] ?? "#14F195",
+      length,
+      offset: prevOffset,
+    });
+    return acc;
+  }, []);
+
+  return (
+    <div className="donut-wrap" aria-label="Token allocation distribution chart">
+      <svg width="144" height="144" viewBox="0 0 144 144">
+        <circle
+          cx="72"
+          cy="72"
+          r={radius}
+          fill="none"
+          stroke="rgba(148, 163, 184, 0.14)"
+          strokeWidth="15"
+        />
+        {segments.map((seg, idx) => (
+          <circle
+            key={idx}
+            cx="72"
+            cy="72"
+            r={radius}
+            fill="none"
+            stroke={seg.color}
+            strokeWidth="15"
+            strokeDasharray={`${Math.max(0, seg.length - 2)} ${circumference}`}
+            strokeDashoffset={-seg.offset}
+            strokeLinecap="butt"
+            transform="rotate(-90 72 72)"
+          />
+        ))}
+      </svg>
+      <div className="donut-center">
+        <div>
+          <strong>4 Vaults</strong>
+          <small>100% Cap</small>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function StartupOverview({
   connected,
@@ -65,8 +144,12 @@ export function StartupOverview({
   const [lookupInput, setLookupInput] = useState("");
   const [lookupError, setLookupError] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
-  const [distributionRecipient, setDistributionRecipient] = useState("");
-  const [distributionAmount, setDistributionAmount] = useState("");
+  const [openBucket, setOpenBucket] = useState<0 | 1 | 2 | null>(null);
+  const [distributionForms, setDistributionForms] = useState<BucketFormState>({
+    0: { recipient: "", amount: "" },
+    1: { recipient: "", amount: "" },
+    2: { recipient: "", amount: "" },
+  });
 
   const visibleList =
     directoryTab === "managed" && connected ? startups : discoveredStartups;
@@ -87,6 +170,17 @@ export function StartupOverview({
     } finally {
       setLookingUp(false);
     }
+  };
+
+  const updateBucketForm = (
+    bucketIndex: 0 | 1 | 2,
+    field: "recipient" | "amount",
+    value: string,
+  ) => {
+    setDistributionForms((prev) => ({
+      ...prev,
+      [bucketIndex]: { ...prev[bucketIndex], [field]: value },
+    }));
   };
 
   const selectedName = current
@@ -197,6 +291,33 @@ export function StartupOverview({
           </div>
         ) : (
           <>
+            <div className="trust-badges" aria-label="On-chain security guarantees">
+              <span
+                className={`trust-pill ${
+                  current.mintState.mintAuthority === null
+                    ? "verified"
+                    : "pending"
+                }`}
+              >
+                <ShieldCheckIcon size={13} />
+                {current.mintState.mintAuthority === null
+                  ? "Mint Authority Revoked (Fixed Cap)"
+                  : "Temporary Mint Authority Active"}
+              </span>
+              <span
+                className={`trust-pill ${
+                  current.mintState.freezeAuthority === null
+                    ? "verified"
+                    : "pending"
+                }`}
+              >
+                <LockIcon size={13} />
+                {current.mintState.freezeAuthority === null
+                  ? "Freeze Authority: None"
+                  : "Freeze Authority Present"}
+              </span>
+            </div>
+
             {currentStage !== "finalized" && (
               <div className="resume-card">
                 <div className="resume-head">
@@ -213,7 +334,7 @@ export function StartupOverview({
                   </div>
                   <button
                     type="button"
-                    className="primary"
+                    className="primary emerald"
                     disabled={!isOwner || busy}
                     onClick={() => onResumeStartup(current)}
                   >
@@ -227,11 +348,13 @@ export function StartupOverview({
                       className={`stepper-item ${s.status}`}
                     >
                       <span className="stepper-dot">
-                        {s.status === "done"
-                          ? "✓"
-                          : s.status === "next"
-                            ? "→"
-                            : s.index + 1}
+                        {s.status === "done" ? (
+                          <CheckIcon size={12} />
+                        ) : s.status === "next" ? (
+                          <ArrowRightIcon size={12} />
+                        ) : (
+                          s.index + 1
+                        )}
                       </span>
                       <div>
                         <strong>{s.title}</strong>
@@ -258,11 +381,13 @@ export function StartupOverview({
                 <label>Mint address</label>
                 <div className="mono detail-row">
                   <a
+                    className="inline"
                     href={EXPLORER(address(current.config.mint))}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {shorten(address(current.config.mint), 10, 8)} ↗
+                    {shorten(address(current.config.mint), 10, 8)}
+                    <ArrowUpRightIcon size={12} />
                   </a>
                   <CopyButton
                     value={address(current.config.mint)}
@@ -272,7 +397,7 @@ export function StartupOverview({
               </div>
               <div className="detail">
                 <label>Actual SPL mint supply</label>
-                <div className="tabular">
+                <div className="tabular mono">
                   {formatUnits(
                     current.mintState.supply,
                     current.mintState.decimals,
@@ -282,7 +407,7 @@ export function StartupOverview({
               </div>
               <div className="detail">
                 <label>Mint authority</label>
-                <div>
+                <div className={current.mintState.mintAuthority === null ? "text-ok" : ""}>
                   {current.mintState.mintAuthority === null
                     ? "Revoked · None"
                     : shorten(current.mintState.mintAuthority.toBase58())}
@@ -290,7 +415,7 @@ export function StartupOverview({
               </div>
               <div className="detail">
                 <label>Freeze authority</label>
-                <div>
+                <div className={current.mintState.freezeAuthority === null ? "text-ok" : ""}>
                   {current.mintState.freezeAuthority === null
                     ? "None"
                     : shorten(current.mintState.freezeAuthority.toBase58())}
@@ -313,12 +438,13 @@ export function StartupOverview({
                     <>
                       <div className="detail-row">
                         <a
-                          className="mono"
+                          className="mono inline"
                           href={EXPLORER(creationRecord.signature, "tx")}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {shorten(creationRecord.signature, 9, 7)} ↗
+                          {shorten(creationRecord.signature, 9, 7)}
+                          <ArrowUpRightIcon size={12} />
                         </a>
                         <CopyButton
                           value={creationRecord.signature}
@@ -343,12 +469,13 @@ export function StartupOverview({
                     <>
                       <div className="detail-row">
                         <a
-                          className="mono"
+                          className="mono inline"
                           href={EXPLORER(finalizedRecord.signature, "tx")}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {shorten(finalizedRecord.signature, 9, 7)} ↗
+                          {shorten(finalizedRecord.signature, 9, 7)}
+                          <ArrowUpRightIcon size={12} />
                         </a>
                         <CopyButton
                           value={finalizedRecord.signature}
@@ -370,11 +497,13 @@ export function StartupOverview({
                 <label>Startup config PDA</label>
                 <div className="mono detail-row">
                   <a
+                    className="inline"
                     href={EXPLORER(current.address.toBase58())}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {shorten(current.address.toBase58(), 9, 7)} ↗
+                    {shorten(current.address.toBase58(), 9, 7)}
+                    <ArrowUpRightIcon size={12} />
                   </a>
                   <CopyButton
                     value={current.address.toBase58()}
@@ -388,39 +517,30 @@ export function StartupOverview({
               <h2>
                 Allocation vaults{" "}
                 <span className="smallnote">
-                  · allocated inventory, not active liquidity
+                  · program-controlled PDAs &amp; live balances
                 </span>
               </h2>
             </div>
 
             {totalDeclared > 0n && (
-              <div className="alloc-viz" aria-label="Token allocation shares">
-                <div className="alloc-stacked-bar">
-                  {BUCKET_METADATA.map((meta, i) => {
-                    const amount = allocatedAmounts[i] ?? 0n;
-                    const widthPct =
-                      totalDeclared > 0n
-                        ? Number((amount * 10_000n) / totalDeclared) / 100
-                        : 0;
-                    if (widthPct <= 0) return null;
-                    return (
-                      <span
-                        key={meta.label}
-                        className={`alloc-segment ${meta.colorClass}`}
-                        style={{ width: `${widthPct}%` }}
-                        title={`${meta.label}: ${formatPercent(amount, totalDeclared)}`}
-                      />
-                    );
-                  })}
-                </div>
+              <div
+                className="alloc-overview-grid"
+                aria-label="Token allocation shares"
+              >
+                <AllocationDonut
+                  amounts={allocatedAmounts}
+                  total={totalDeclared}
+                />
                 <div className="alloc-legend">
                   {BUCKET_METADATA.map((meta, i) => {
                     const amount = allocatedAmounts[i] ?? 0n;
                     return (
                       <span key={meta.label} className="alloc-legend-item">
-                        <i className={`alloc-swatch ${meta.colorClass}`} />
-                        {meta.shortLabel}{" "}
-                        <b className="tabular">
+                        <span>
+                          <i className={`alloc-swatch ${meta.colorClass}`} />
+                          {meta.shortLabel}
+                        </span>
+                        <b className="tabular mono">
                           {formatPercent(amount, totalDeclared)}
                         </b>
                       </span>
@@ -434,11 +554,23 @@ export function StartupOverview({
               {current.vaults.map((vault, i) => {
                 const meta = BUCKET_METADATA[i]!;
                 const allocated = allocatedAmounts[i] ?? 0n;
+                const balance = current.balances[i] ?? 0n;
                 const distributed =
                   i < 3 ? uint(current.ledger.distributed[i]!) : 0n;
                 const remainingAllocation = allocated - distributed;
+                const remainingPct =
+                  allocated > 0n
+                    ? Math.min(
+                        100,
+                        Math.max(0, Number((balance * 100n) / allocated)),
+                      )
+                    : 0;
                 const isInitialized =
                   vault !== "11111111111111111111111111111111";
+                const bucketIdx = i as 0 | 1 | 2;
+                const form = i < 3 ? distributionForms[bucketIdx] : null;
+                const isFormOpen = i < 3 && openBucket === bucketIdx;
+
                 return (
                   <div className="vault" key={`${meta.label}-${vault}-${i}`}>
                     <div className="vault-top">
@@ -446,16 +578,19 @@ export function StartupOverview({
                         <i className={`alloc-swatch ${meta.colorClass}`} />{" "}
                         {meta.label}
                       </label>
-                      <span className="vault-pct tabular">
+                      <span className="vault-pct tabular mono">
                         {formatPercent(allocated, totalDeclared)}
                       </span>
                     </div>
                     <strong className="tabular">
-                      {formatUnits(
-                        current.balances[i] ?? 0n,
-                        current.ledger.decimals,
-                      )}
+                      {formatUnits(balance, current.ledger.decimals)}
                     </strong>
+                    <div className="vault-progress">
+                      <div
+                        className={`vault-progress-fill ${meta.colorClass}`}
+                        style={{ width: `${remainingPct}%` }}
+                      />
+                    </div>
                     <small>
                       Current balance ·{" "}
                       {formatUnits(allocated, current.ledger.decimals)}{" "}
@@ -465,66 +600,24 @@ export function StartupOverview({
                       <small>
                         Distributed{" "}
                         {formatUnits(distributed, current.ledger.decimals)} ·
-                        remaining declared allocation{" "}
+                        remaining{" "}
                         {formatUnits(
                           remainingAllocation,
                           current.ledger.decimals,
                         )}
                       </small>
                     )}
-                    {i < 3 && currentStage === "finalized" && isOwner && (
-                      <div className="distribution-form">
-                        <input
-                          aria-label={`${meta.label} recipient wallet`}
-                          placeholder="Recipient wallet address"
-                          value={distributionRecipient}
-                          onChange={(event) =>
-                            setDistributionRecipient(event.target.value)
-                          }
-                        />
-                        <input
-                          aria-label={`${meta.label} amount`}
-                          placeholder="Amount in tokens"
-                          inputMode="decimal"
-                          value={distributionAmount}
-                          onChange={(event) =>
-                            setDistributionAmount(event.target.value)
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="quiet"
-                          disabled={
-                            busy ||
-                            !distributionRecipient ||
-                            !distributionAmount
-                          }
-                          onClick={() =>
-                            onDistribute(
-                              current,
-                              i as 0 | 1 | 2,
-                              distributionRecipient,
-                              distributionAmount,
-                            )
-                          }
-                        >
-                          Distribute from {meta.shortLabel}
-                        </button>
-                        <small>
-                          Founder-authorized · limited to declared allocation ·
-                          recipient and amount are public
-                        </small>
-                      </div>
-                    )}
                     {isInitialized ? (
                       <>
                         <small className="detail-row">
                           <a
+                            className="inline"
                             href={EXPLORER(vault)}
                             target="_blank"
                             rel="noreferrer"
                           >
-                            Vault {shorten(vault, 10, 8)} ↗
+                            Vault {shorten(vault, 10, 8)}
+                            <ArrowUpRightIcon size={11} />
                           </a>
                           <CopyButton
                             value={vault}
@@ -533,12 +626,14 @@ export function StartupOverview({
                         </small>
                         <small className="detail-row">
                           <a
+                            className="inline"
                             href={EXPLORER(current.vaultAuthority.toBase58())}
                             target="_blank"
                             rel="noreferrer"
                           >
                             Authority{" "}
-                            {shorten(current.vaultAuthority.toBase58(), 8, 6)} ↗
+                            {shorten(current.vaultAuthority.toBase58(), 8, 6)}
+                            <ArrowUpRightIcon size={11} />
                           </a>
                           <CopyButton
                             value={current.vaultAuthority.toBase58()}
@@ -549,6 +644,99 @@ export function StartupOverview({
                     ) : (
                       <small className="stat-warn">Vault not created yet</small>
                     )}
+
+                    {i < 3 &&
+                      currentStage === "finalized" &&
+                      isOwner &&
+                      form && (
+                        <>
+                          <button
+                            type="button"
+                            className="quiet distribution-toggle"
+                            disabled={remainingAllocation <= 0n}
+                            onClick={() =>
+                              setOpenBucket(isFormOpen ? null : bucketIdx)
+                            }
+                          >
+                            <SendIcon size={12} />
+                            <span>
+                              {isFormOpen
+                                ? "Hide distribution"
+                                : `Distribute ${meta.shortLabel}`}
+                            </span>
+                            <ChevronDownIcon size={13} />
+                          </button>
+                          {isFormOpen && (
+                            <div className="distribution-form">
+                              <input
+                                aria-label={`${meta.label} recipient wallet`}
+                                placeholder="Recipient wallet address"
+                                value={form.recipient}
+                                onChange={(event) =>
+                                  updateBucketForm(
+                                    bucketIdx,
+                                    "recipient",
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                              <div className="inline-input-btn">
+                                <input
+                                  aria-label={`${meta.label} amount`}
+                                  placeholder="Amount in tokens"
+                                  inputMode="decimal"
+                                  value={form.amount}
+                                  onChange={(event) =>
+                                    updateBucketForm(
+                                      bucketIdx,
+                                      "amount",
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                                <button
+                                  type="button"
+                                  className="quiet"
+                                  disabled={remainingAllocation <= 0n || busy}
+                                  onClick={() =>
+                                    updateBucketForm(
+                                      bucketIdx,
+                                      "amount",
+                                      formatUnits(
+                                        remainingAllocation,
+                                        current.ledger.decimals,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  Max
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                className="primary emerald"
+                                disabled={
+                                  busy || !form.recipient || !form.amount
+                                }
+                                onClick={() =>
+                                  onDistribute(
+                                    current,
+                                    bucketIdx,
+                                    form.recipient,
+                                    form.amount,
+                                  )
+                                }
+                              >
+                                Distribute from {meta.shortLabel}
+                              </button>
+                              <small>
+                                Founder-authorized · capped at remaining
+                                declared allocation
+                              </small>
+                            </div>
+                          )}
+                        </>
+                      )}
                   </div>
                 );
               })}
@@ -578,7 +766,8 @@ export function StartupOverview({
             onClick={onRefresh}
             disabled={isRefreshing}
           >
-            {isRefreshing ? "Refreshing…" : "Refresh"}
+            <RefreshIcon size={13} />
+            <span>{isRefreshing ? "Refreshing…" : "Refresh"}</span>
           </button>
         </div>
 
@@ -600,7 +789,8 @@ export function StartupOverview({
             className="quiet"
             disabled={lookingUp || !lookupInput.trim()}
           >
-            {lookingUp ? "Finding…" : "Inspect"}
+            <SearchIcon size={13} />
+            <span>{lookingUp ? "Finding…" : "Inspect"}</span>
           </button>
         </form>
         {lookupError && <p className="inline-error">{lookupError}</p>}
@@ -753,11 +943,13 @@ export function StartupOverview({
                               base units to{" "}
                               {recipient ? (
                                 <a
+                                  className="inline"
                                   href={EXPLORER(recipient)}
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  {shorten(recipient, 8, 6)} ↗
+                                  {shorten(recipient, 8, 6)}
+                                  <ArrowUpRightIcon size={11} />
                                 </a>
                               ) : (
                                 "unknown recipient"
@@ -767,11 +959,13 @@ export function StartupOverview({
                                   {" "}
                                   · token account{" "}
                                   <a
+                                    className="inline"
                                     href={EXPLORER(destination)}
                                     target="_blank"
                                     rel="noreferrer"
                                   >
-                                    {shorten(destination, 8, 6)} ↗
+                                    {shorten(destination, 8, 6)}
+                                    <ArrowUpRightIcon size={11} />
                                   </a>
                                 </>
                               ) : null}
@@ -785,11 +979,13 @@ export function StartupOverview({
                         label="Copy transaction signature"
                       />
                       <a
+                        className="inline"
                         href={EXPLORER(row.signature, "tx")}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        {shorten(row.signature, 8, 6)} ↗
+                        {shorten(row.signature, 8, 6)}
+                        <ArrowUpRightIcon size={12} />
                       </a>
                     </div>
                   </div>

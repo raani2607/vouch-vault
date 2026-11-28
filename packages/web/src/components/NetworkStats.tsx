@@ -3,6 +3,7 @@
 import { CLUSTER, EXPLORER, PROGRAM_ID } from "@/lib/config";
 import { shorten } from "@/lib/format";
 import { CopyButton } from "./CopyButton";
+import { ArrowUpRightIcon } from "./Icons";
 
 export function NetworkStats({
   rpcVerified,
@@ -24,7 +25,13 @@ export function NetworkStats({
   return (
     <section className="stats" aria-label="Environment summary">
       <div className="stat">
-        <label>Network verification</label>
+        <div className="stat-head">
+          <label>Network verification</label>
+          <span
+            className={`pulse-dot ${rpcVerified ? "live text-ok" : rpcVerified === false ? "text-err" : "text-warn"}`}
+            aria-hidden="true"
+          />
+        </div>
         <strong className="stat-md">
           {rpcVerified === null
             ? "Checking…"
@@ -36,12 +43,14 @@ export function NetworkStats({
         </strong>
         <small>
           {CLUSTER === "devnet"
-            ? "RPC genesis hash matched"
+            ? "Genesis hash matched"
             : "Local validator loopback RPC"}
         </small>
       </div>
-      <div className="stat">
-        <label>Wallet SOL</label>
+      <div className="stat accent-cyan">
+        <div className="stat-head">
+          <label>Wallet SOL</label>
+        </div>
         <strong className="tabular">
           {balance === null ? "—" : balance.toFixed(4)}
         </strong>
@@ -53,8 +62,10 @@ export function NetworkStats({
               : "Confirmed wallet balance"}
         </small>
       </div>
-      <div className="stat">
-        <label>Startup tokens</label>
+      <div className="stat accent-violet">
+        <div className="stat-head">
+          <label>Startup tokens</label>
+        </div>
         <strong className="tabular">
           {connected ? managedCount : discoveredCount}
         </strong>
@@ -65,7 +76,13 @@ export function NetworkStats({
         </small>
       </div>
       <div className="stat">
-        <label>Program status</label>
+        <div className="stat-head">
+          <label>Program status</label>
+          <span
+            className={`pulse-dot ${programReady ? "live text-ok" : programReady === false ? "text-err" : "text-warn"}`}
+            aria-hidden="true"
+          />
+        </div>
         <strong className="stat-md">
           {programReady === null
             ? "Checking…"
@@ -75,12 +92,13 @@ export function NetworkStats({
         </strong>
         <small className="inline-meta">
           <a
-            className="mono"
+            className="mono inline"
             href={EXPLORER(PROGRAM_ID.toBase58())}
             target="_blank"
             rel="noreferrer"
           >
-            {shorten(PROGRAM_ID.toBase58(), 8, 6)} ↗
+            {shorten(PROGRAM_ID.toBase58(), 8, 6)}
+            <ArrowUpRightIcon size={12} />
           </a>
           <CopyButton value={PROGRAM_ID.toBase58()} label="Copy program ID" />
         </small>
