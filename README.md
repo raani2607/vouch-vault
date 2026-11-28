@@ -1,13 +1,29 @@
+<div align="center">
+
 # VouchVault
 
 **Verifiable Growth Capital & Programmable Attention Treasuries on Solana.**
 
-> _Turn community conviction into fixed-supply token allocations and verifiable on-chain vesting, with transparent evidence instead of promises._
+*Turn community conviction into fixed-supply token allocations and verifiable on-chain vesting, with transparent evidence instead of promises.*
 
-[![Solana Devnet](https://img.shields.io/badge/Solana-Devnet-14F195?logo=solana&logoColor=white)](https://explorer.solana.com/?cluster=devnet)
-[![Anchor](https://img.shields.io/badge/Anchor-1.2.2-blue)](https://www.anchor-lang.com/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#license)
+<p>
+  <a href="https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet">
+    <img src="https://img.shields.io/badge/Solana-Devnet-14F195?style=for-the-badge&logo=solana&logoColor=000000" alt="Solana Devnet" />
+  </a>
+  <a href="https://www.anchor-lang.com/">
+    <img src="https://img.shields.io/badge/Anchor-1.2.2-512BD4?style=for-the-badge&logo=anchor&logoColor=white" alt="Anchor 1.2.2" />
+  </a>
+  <a href="https://www.typescriptlang.org/">
+    <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
+  </a>
+  <a href="#license">
+    <img src="https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge&logoColor=black" alt="License: MIT" />
+  </a>
+</p>
+
+[Live Demo](https://vouch-vault-beta.vercel.app/) • [Devnet Explorer](https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet) • [Architecture](#3-system-architecture-zero-backend-chain-direct) • [Quickstart](#9-quickstart--local-verification)
+
+</div>
 
 ---
 
