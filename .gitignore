@@ -1,3 +1,7 @@
+# Local audit reports and internal docs — not for public tracking
+audit/
+docs/
+
 node_modules/
 dist/
 coverage/

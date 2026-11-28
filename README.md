@@ -310,7 +310,7 @@ vouch-vault/
 
 ### AI Auditor configuration
 
-The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` to the server environment (for local development, use `packages/web/.env.local`; for Vercel, add them as server environment variables and redeploy). Do not prefix these values with `NEXT_PUBLIC_`. The local Firecrawl CLI login is separate from application credentials. Without both keys, the Auditor shows a setup error and existing on-chain product pages continue to work. See [AI Auditor architecture](docs/intelligence-architecture.md) and [Security notes](docs/security.md).
+The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` to the server environment (for local development, use `packages/web/.env.local`; for Vercel, add them as server environment variables and redeploy). Do not prefix these values with `NEXT_PUBLIC_`. The local Firecrawl CLI login is separate from application credentials. Without both keys, the Auditor shows a setup error and existing on-chain product pages continue to work. See [System Architecture](#3-system-architecture-chain-authoritative-optional-read-only-auditor) and [Security & Engineering Invariants](#6-security--engineering-invariants) below.
 
 ### Prerequisites
 

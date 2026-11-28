@@ -1,5 +1,0 @@
-# Remaining limitations and hackathon readiness
-
-The additive implementation passes web tests, typecheck, lint and production build. The read-only evidence reader passed a live Devnet integration check. Headless Chrome confirmed the UI and mobile layout and verified the missing-provider setup error. This remains an optional Auditor prototype rather than a complete live investigation: provider credentials are missing; Firecrawl/Groq calls, successful wallet connection, and evidence link navigation are unverified. The existing public activity panel hit RPC rate limiting during browser acceptance. Supabase persistence and multiple source URLs are not present. No independent security audit is claimed.
-
-Use the reference Devnet project for the chain demo. The Auditor demo requires server-configured Firecrawl/Groq credentials; do not show invented output if they are absent. Preserve the existing program and accounts. Final readiness status should be updated after browser acceptance and repository checks.
