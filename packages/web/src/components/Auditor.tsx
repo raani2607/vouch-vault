@@ -14,6 +14,7 @@ type Result = {
   findings: Finding[];
   explanation: string;
   toolCalls: Array<{ name: string; result: unknown }>;
+  contextToken: string;
   cluster: string;
 };
 
@@ -74,14 +75,31 @@ export function Auditor({ activeMint = "" }: { activeMint?: string }) {
       const response = await fetch("/api/auditor/followup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, mint }),
+        body: JSON.stringify({
+          question,
+          mint,
+          contextToken: result.contextToken,
+        }),
       });
       const body = (await response.json()) as {
         answer?: string;
         error?: string;
+        evidence?: OnchainEvidence;
+        findings?: Finding[];
       };
       if (!response.ok) throw new Error(body.error ?? "Follow-up failed.");
       setAnswer(body.answer ?? "No answer returned.");
+      if (body.evidence && body.findings) {
+        setResult((previous) =>
+          previous
+            ? {
+                ...previous,
+                evidence: body.evidence!,
+                findings: body.findings!,
+              }
+            : previous,
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Follow-up failed.");
     } finally {
