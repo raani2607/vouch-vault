@@ -2,5 +2,8 @@
 members = ["programs/vouchvault-token"]
 resolver = "2"
 
+[workspace.package]
+license = "MIT"
+
 [profile.release]
 overflow-checks = true

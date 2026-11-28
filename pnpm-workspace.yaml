@@ -3,4 +3,5 @@ packages:
 allowBuilds:
   bigint-buffer: false
   bufferutil: false
+  supabase: true
   utf-8-validate: false

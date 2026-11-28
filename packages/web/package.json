@@ -2,6 +2,7 @@
   "name": "@vouchvault/web",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "next dev --webpack -p 3000",
