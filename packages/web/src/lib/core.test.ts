@@ -7,6 +7,7 @@ import {
   calculateTreasuryFeeSplit,
   calcVesting,
   CLUSTER,
+  decodeStartupId,
   EXPLORER,
   formatDuration,
   formatUnits,
@@ -44,7 +45,16 @@ import {
 describe("Devnet and wallet guards", () => {
   it("accepts only the selected cluster fingerprint", () => {
     expect(rpcUrlForCluster("devnet")).toBe("https://api.devnet.solana.com");
+    expect(
+      rpcUrlForCluster("devnet", "https://rpc.example/rpc?api-key=public"),
+    ).toBe("https://rpc.example/rpc?api-key=public");
     expect(rpcUrlForCluster("localnet")).toBe("http://127.0.0.1:8899");
+    expect(() => rpcUrlForCluster("devnet", "http://rpc.example")).toThrow(
+      /public HTTPS/,
+    );
+    expect(() =>
+      rpcUrlForCluster("devnet", "https://user:pass@rpc.example"),
+    ).toThrow(/public HTTPS/);
     expect(() => rpcUrlForCluster("mainnet-beta")).toThrow(
       /VOUCHVAULT_CLUSTER/,
     );
@@ -100,11 +110,21 @@ describe("Amounts, allocations, and vesting", () => {
     expect(startupIdBytes(id)).toHaveLength(32);
     expect(() => startupIdBytes("short-id")).toThrow(/exactly 32 UTF-8 bytes/);
   });
+  it("renders arbitrary startup seed bytes reversibly without UTF-8 corruption", () => {
+    const ascii = new TextEncoder().encode("0123456789abcdef0123456789abcdef");
+    expect(decodeStartupId(ascii)).toBe("0123456789abcdef0123456789abcdef");
+    const binary = Uint8Array.from({ length: 32 }, (_, index) => index);
+    expect(decodeStartupId(binary)).toBe(
+      `0x${Array.from(binary, (byte) => byte.toString(16).padStart(2, "0")).join("")}`,
+    );
+  });
   it("converts decimal display values and comma-formatted inputs to base units", () => {
     expect(sanitizeDecimalInput(" 1,000,000.5 ")).toBe("1000000.5");
     expect(toBaseUnits("1,000.000007", 6)).toBe(1000000007n);
     expect(toBaseUnits("125.000007", 6)).toBe(125000007n);
     expect(formatUnits(125000007n, 6)).toBe("125.000007");
+    expect(formatUnits(1_000_000n, 6)).toBe("1");
+    expect(formatUnits(75_000n, 6)).toBe("0.075");
     expect(() => toBaseUnits("0.0000001", 6)).toThrow(/decimal places/);
     expect(() => toBaseUnits("-1", 6)).toThrow();
   });

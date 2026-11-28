@@ -88,6 +88,9 @@ export default function Home() {
   const [schedules, setSchedules] = useState<ScheduleData[]>([]);
   const [history, setHistory] = useState<TxRow[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [dataStale, setDataStale] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [rpcToast, setRpcToast] = useState(false);
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -99,6 +102,21 @@ export default function Home() {
   const [showEnvironmentNotice, setShowEnvironmentNotice] = useState(true);
 
   const prevWalletRef = useRef<string | null>(null);
+  const refreshLock = useRef(false);
+  const hasLoadedData = useRef(false);
+
+  useEffect(() => {
+    const onRpcDelayed = () => setRpcToast(true);
+    window.addEventListener("vouchvault:rpc-delayed", onRpcDelayed);
+    return () =>
+      window.removeEventListener("vouchvault:rpc-delayed", onRpcDelayed);
+  }, []);
+
+  useEffect(() => {
+    if (!rpcToast) return;
+    const timeout = window.setTimeout(() => setRpcToast(false), 5_000);
+    return () => window.clearTimeout(timeout);
+  }, [rpcToast]);
 
   const signer = useMemo(() => {
     if (!publicKey || !signTransaction || !signAllTransactions) return null;
@@ -119,6 +137,7 @@ export default function Home() {
     const nextKey = publicKey?.toBase58() ?? null;
     if (prevWalletRef.current !== nextKey) {
       prevWalletRef.current = nextKey;
+      hasLoadedData.current = false;
       setStartups([]);
       setSchedules([]);
       setHistory([]);
@@ -128,6 +147,8 @@ export default function Home() {
       setSignatures([]);
       setPhase("idle");
       setSelected("");
+      setDataStale(false);
+      setLastUpdated(null);
     }
   }, [publicKey]);
 
@@ -173,6 +194,8 @@ export default function Home() {
   );
 
   const refresh = useCallback(async () => {
+    if (refreshLock.current) return;
+    refreshLock.current = true;
     setIsRefreshing(true);
     try {
       const [allPublic, info] = await Promise.all([
@@ -272,14 +295,28 @@ export default function Home() {
       } else {
         setHistory([]);
       }
+      setDataStale(false);
+      setLastUpdated(Date.now());
+      hasLoadedData.current = true;
+      setRpcToast(false);
     } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Could not read confirmed wallet and program state.",
-      );
+      const message = e instanceof Error ? e.message : "";
+      const delayed =
+        /429|rate.?limit|too many requests|temporarily (?:delayed|unavailable)|fetch failed|timeout/i.test(
+          message,
+        );
+      if (delayed) {
+        setDataStale(hasLoadedData.current);
+        setRpcToast(true);
+        setError("");
+      } else {
+        setError(
+          message || "Could not read confirmed wallet and program state.",
+        );
+      }
     } finally {
       setIsRefreshing(false);
+      refreshLock.current = false;
     }
   }, [signer, publicKey, selected]);
 
@@ -290,15 +327,17 @@ export default function Home() {
       .catch((e) => {
         if (alive) {
           setRpcVerified(false);
-          setError(
-            e instanceof Error ? e.message : "Cluster verification failed.",
-          );
+          const message = e instanceof Error ? e.message : "";
+          if (
+            /429|rate.?limit|too many requests|temporarily (?:delayed|unavailable)|timeout/i.test(
+              message,
+            )
+          ) {
+            setDataStale(true);
+            setRpcToast(true);
+          } else setError(message || "Cluster verification failed.");
         }
       });
-    connection
-      .getAccountInfo(PROGRAM_ID, "confirmed")
-      .then((info) => alive && setProgramReady(Boolean(info?.executable)))
-      .catch(() => alive && setProgramReady(false));
     return () => {
       alive = false;
     };
@@ -570,9 +609,13 @@ export default function Home() {
         </div>
         <div className="heroaside">
           <strong>SOLANA STATE · OPTIONAL SERVER RESEARCH</strong>
-          <span className="mono text-cyan">Anchor · SPL Token · Solana</span>
-          <br />
-          Direct RPC &amp; Non-Custodial Signing
+          <div
+            className="heroaside-summary"
+            aria-label="Anchor · SPL Token · Solana; Direct RPC and non-custodial signing"
+          >
+            <span className="mono text-cyan">Anchor · SPL Token · Solana</span>
+            <span>Direct RPC & Non-Custodial Signing</span>
+          </div>
         </div>
       </section>
 
@@ -609,6 +652,22 @@ export default function Home() {
         discoveredCount={discoveredStartups.length}
         programReady={programReady}
       />
+      {dataStale && (
+        <div className="stale-indicator" role="status">
+          Displayed data is from the last successful RPC refresh
+          {lastUpdated
+            ? ` at ${new Date(lastUpdated).toLocaleTimeString()}`
+            : ""}
+          . It has not been freshly verified.
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? "Retrying…" : "Retry now"}
+          </button>
+        </div>
+      )}
 
       <nav className="tabs" aria-label="Workspace views">
         {(
@@ -667,6 +726,29 @@ export default function Home() {
         onDismissError={() => setError("")}
         onDismissNotice={() => setNotice("")}
       />
+      {rpcToast && (
+        <div className="rpc-toast" role="status" aria-live="polite">
+          <span>
+            Live Devnet data is temporarily delayed. Existing information
+            remains available while we retry.
+          </span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={isRefreshing}
+            aria-label="Retry Devnet data"
+          >
+            {isRefreshing ? "Retrying…" : "Retry"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRpcToast(false)}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {view === "overview" && (
         <StartupOverview

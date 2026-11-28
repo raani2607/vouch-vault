@@ -563,7 +563,7 @@ export function VestingManager({
       <section className="card">
         <div className="cardhead">
           <div>
-            <h2>Schedules &amp; claims</h2>
+            <h2>Schedules & claims</h2>
             <p className="hint">
               Schedules owned by your selected startup or naming your wallet as
               beneficiary.

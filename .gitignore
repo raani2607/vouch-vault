@@ -20,3 +20,4 @@ packages/web/.next/
 packages/web/next-env.d.ts
 packages/web/tsconfig.tsbuildinfo
 .vercel
+.firecrawl/

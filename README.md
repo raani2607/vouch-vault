@@ -4,7 +4,7 @@
 
 **Verifiable Growth Capital & Programmable Attention Treasuries on Solana.**
 
-*Turn community conviction into fixed-supply token allocations and verifiable on-chain vesting, with transparent evidence instead of promises.*
+_Turn community conviction into fixed-supply token allocations and verifiable on-chain vesting, with transparent evidence instead of promises._
 
 <p>
   <a href="https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet">
@@ -16,7 +16,7 @@
   <a href="https://www.typescriptlang.org/">
     <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5.9" />
   </a>
-  <a href="#license">
+  <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge&logoColor=black" alt="License: MIT" />
   </a>
 </p>
@@ -54,7 +54,7 @@ Early-stage builders, student founders, and emerging-market startups face a stru
 
 ## 3. System Architecture (Chain-Authoritative, Optional Read-Only Auditor)
 
-The existing builder remains wallet-to-RPC for transactions and client-side lifecycle workflows. The optional AI Auditor adds a read-only Next.js server route: Firecrawl v2 extracts public claims, Devnet RPC returns token/program account state, deterministic TypeScript rules assign findings, and Groq function calling explains evidence and can retrieve transaction status. No database, Supabase project, wallet signing, token transfer, or program mutation is part of the Auditor. Project display names remain browser-local rather than canonical on-chain metadata.
+The existing builder remains wallet-to-RPC for transactions and client-side lifecycle workflows. The optional AI Auditor adds a read-only Next.js server route: Firecrawl v2 extracts public claims, Devnet RPC returns token/program account state, deterministic TypeScript rules assign findings, and Groq function calling explains evidence and can retrieve transaction status. The Auditor has no database persistence or Supabase client, wallet signing, token transfer, or program mutation. Project display names remain browser-local rather than canonical on-chain metadata.
 
 ```mermaid
 flowchart TB
@@ -310,7 +310,11 @@ vouch-vault/
 
 ### AI Auditor configuration
 
-The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` to the server environment (for local development, use `packages/web/.env.local`; for Vercel, add them as server environment variables and redeploy). Do not prefix these values with `NEXT_PUBLIC_`. The local Firecrawl CLI login is separate from application credentials. Without both keys, the Auditor shows a setup error and existing on-chain product pages continue to work. See [System Architecture](#3-system-architecture-chain-authoritative-optional-read-only-auditor) and [Security & Engineering Invariants](#6-security--engineering-invariants) below.
+The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` to `packages/web/.env.local` for local development or the Vercel Production environment. Do not prefix these values with `NEXT_PUBLIC_`. The root `.env.local` is not read by Next.js because the app root is `packages/web`. The local Firecrawl CLI login is separate from application credentials. Without both keys, the Auditor shows a setup error and existing on-chain product pages continue to work.
+
+For reliability, configure an optional `NEXT_PUBLIC_VOUCHVAULT_RPC_URL` with an HTTPS Devnet endpoint. This URL is public in the browser bundle, so restrict it by origin and usage in the RPC provider dashboard; do not put a server-only secret in it. The app verifies the Devnet genesis hash before enabling wallet transactions. Without an override it uses the public Devnet endpoint, which can rate-limit bursts of directory and activity reads.
+
+Vercel production configuration requires `NEXT_PUBLIC_VOUCHVAULT_CLUSTER=devnet`, `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` and `NEXT_PUBLIC_VOUCHVAULT_RPC_URL`. Supabase is not integrated and has no required application variables. See [AI Auditor architecture](docs/intelligence-architecture.md), [security notes](docs/security.md), and [production readiness evidence](audit/production-readiness/).
 
 ### Prerequisites
 
@@ -372,4 +376,4 @@ Final recorded checks: 4 Rust unit tests, 35 shared package tests, 22 web tests,
 
 ## License
 
-MIT
+This project is open-source and licensed under the [MIT License](./LICENSE).

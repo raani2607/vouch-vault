@@ -563,7 +563,7 @@ export function CreateStartupWizard({
                 </b>
               </React.Fragment>
             ))}
-            <span>Estimated rent &amp; fees</span>
+            <span>Estimated rent & fees</span>
             <b className="tabular">~0.0137 SOL (7 transactions)</b>
             <span>Wallet</span>
             <b className="mono">

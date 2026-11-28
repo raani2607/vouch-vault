@@ -33,6 +33,7 @@ import {
   startupIdBytes,
   verifyConfiguredCluster,
 } from "./config";
+import { reliableRpcFetch } from "./rpc-fetch";
 import type { LifecycleStage } from "./lifecycle";
 import type { TransactionPhase } from "./transaction";
 import type {
@@ -87,7 +88,11 @@ export type RpcActivityEntry = {
   events: DecodedActivityEvent[];
 };
 
-export const connection = new Connection(RPC_URL, { commitment: "confirmed" });
+export const connection = new Connection(RPC_URL, {
+  commitment: "confirmed",
+  fetch: reliableRpcFetch,
+  disableRetryOnRateLimit: true,
+});
 
 const READONLY_WALLET = {
   publicKey: PublicKey.default,

@@ -37,11 +37,11 @@ export function TreasurySimulator() {
       <section className="card">
         <div className="cardhead">
           <div>
-            <h2>Fee &amp; Growth Treasury Simulator</h2>
+            <h2>Fee & Growth Treasury Simulator</h2>
             <p className="hint">
               Deterministic checked integer basis-point math (50 bps total = 30
               bps LP + 20 bps protocol, split 50% Growth Treasury / 30% Protocol
-              Reserve / 20% Risk &amp; Ops).
+              Reserve / 20% Risk & Ops).
             </p>
           </div>
           <span className="status ok">
@@ -181,7 +181,7 @@ export function TreasurySimulator() {
             <h2>Protocol Share Partition (50 / 30 / 20)</h2>
             <p className="hint">
               Conservative floor division with remainder assigned to the Risk
-              &amp; Ops buffer so zero base units leak.
+              & Ops buffer so zero base units leak.
             </p>
           </div>
           <span className="role-pill owner">Rust + TS Parity</span>
@@ -222,7 +222,7 @@ export function TreasurySimulator() {
                 <span className="alloc-legend-item">
                   <span>
                     <i className="alloc-swatch alloc-community" />
-                    Risk &amp; Ops
+                    Risk & Ops
                   </span>
                   <b className="mono">20%</b>
                 </span>
@@ -269,7 +269,7 @@ export function TreasurySimulator() {
               <div className="vault">
                 <div className="vault-top">
                   <label>
-                    <i className="alloc-swatch alloc-community" /> Risk &amp;
+                    <i className="alloc-swatch alloc-community" /> Risk &
                     Operations Buffer (20% remainder)
                   </label>
                   <span className="vault-pct tabular mono">

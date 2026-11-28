@@ -25,10 +25,31 @@ export {
 };
 export const CLUSTER = process.env.NEXT_PUBLIC_VOUCHVAULT_CLUSTER ?? "devnet";
 
-export function rpcUrlForCluster(cluster: string): string {
+export function rpcUrlForCluster(
+  cluster: string,
+  publicRpcOverride = process.env.NEXT_PUBLIC_VOUCHVAULT_RPC_URL,
+): string {
   try {
-    return clusterRpcUrl(cluster);
+    const defaultUrl = clusterRpcUrl(cluster);
+    if (cluster !== "devnet" || !publicRpcOverride) return defaultUrl;
+    const endpoint = new URL(publicRpcOverride);
+    if (
+      endpoint.protocol !== "https:" ||
+      endpoint.username ||
+      endpoint.password ||
+      !endpoint.hostname
+    ) {
+      throw new Error(
+        "NEXT_PUBLIC_VOUCHVAULT_RPC_URL must be a public HTTPS Devnet endpoint.",
+      );
+    }
+    return endpoint.toString();
   } catch {
+    if (cluster === "devnet" && publicRpcOverride) {
+      throw new Error(
+        "NEXT_PUBLIC_VOUCHVAULT_RPC_URL must be a public HTTPS Devnet endpoint.",
+      );
+    }
     throw new Error(
       "NEXT_PUBLIC_VOUCHVAULT_CLUSTER must be explicitly set to devnet or localnet.",
     );
@@ -127,7 +148,11 @@ export function sanitizeDecimalInput(value: string): string {
 }
 
 export function decodeStartupId(bytes: readonly number[] | Uint8Array): string {
-  return new TextDecoder().decode(Uint8Array.from(bytes)).replace(/\0+$/g, "");
+  const identity = Uint8Array.from(bytes);
+  const printable = identity.every((byte) => byte >= 0x20 && byte <= 0x7e);
+  if (printable)
+    return new TextDecoder("utf-8", { fatal: true }).decode(identity);
+  return `0x${Array.from(identity, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export function toBaseUnits(input: string, decimals: number): bigint {

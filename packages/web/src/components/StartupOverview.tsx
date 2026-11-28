@@ -36,7 +36,7 @@ const RING_COLORS = ["#14F195", "#38BDF8", "#F59E0B", "#A855F7"] as const;
 
 type BucketFormState = Record<0 | 1 | 2, { recipient: string; amount: string }>;
 
-function AllocationDonut({
+export function AllocationDonut({
   amounts,
   total,
 }: {
@@ -64,7 +64,10 @@ function AllocationDonut({
   }, []);
 
   return (
-    <div className="donut-wrap" aria-label="Token allocation distribution chart">
+    <div
+      className="donut-wrap"
+      aria-label="Token allocation distribution chart"
+    >
       <svg width="144" height="144" viewBox="0 0 144 144">
         <circle
           cx="72"
@@ -291,7 +294,10 @@ export function StartupOverview({
           </div>
         ) : (
           <>
-            <div className="trust-badges" aria-label="On-chain security guarantees">
+            <div
+              className="trust-badges"
+              aria-label="On-chain security guarantees"
+            >
               <span
                 className={`trust-pill ${
                   current.mintState.mintAuthority === null
@@ -370,7 +376,12 @@ export function StartupOverview({
               <div className="detail">
                 <label>Startup identity · 32 bytes</label>
                 <div className="mono detail-row">
-                  <span>{decodeStartupId(current.config.startupId)}</span>
+                  <span
+                    title={decodeStartupId(current.config.startupId)}
+                    aria-label={`Full startup identity ${decodeStartupId(current.config.startupId)}`}
+                  >
+                    {shorten(decodeStartupId(current.config.startupId), 12, 10)}
+                  </span>
                   <CopyButton
                     value={decodeStartupId(current.config.startupId)}
                     label="Copy startup identity"
@@ -407,7 +418,11 @@ export function StartupOverview({
               </div>
               <div className="detail">
                 <label>Mint authority</label>
-                <div className={current.mintState.mintAuthority === null ? "text-ok" : ""}>
+                <div
+                  className={
+                    current.mintState.mintAuthority === null ? "text-ok" : ""
+                  }
+                >
                   {current.mintState.mintAuthority === null
                     ? "Revoked · None"
                     : shorten(current.mintState.mintAuthority.toBase58())}
@@ -415,7 +430,11 @@ export function StartupOverview({
               </div>
               <div className="detail">
                 <label>Freeze authority</label>
-                <div className={current.mintState.freezeAuthority === null ? "text-ok" : ""}>
+                <div
+                  className={
+                    current.mintState.freezeAuthority === null ? "text-ok" : ""
+                  }
+                >
                   {current.mintState.freezeAuthority === null
                     ? "None"
                     : shorten(current.mintState.freezeAuthority.toBase58())}
@@ -517,7 +536,7 @@ export function StartupOverview({
               <h2>
                 Allocation vaults{" "}
                 <span className="smallnote">
-                  · program-controlled PDAs &amp; live balances
+                  · program-controlled PDAs & live balances
                 </span>
               </h2>
             </div>
@@ -849,7 +868,11 @@ export function StartupOverview({
                   <span>
                     <strong>
                       {localStorageName(item, walletKey?.toBase58()) ||
-                        decodeStartupId(item.config.startupId) ||
+                        shorten(
+                          decodeStartupId(item.config.startupId),
+                          12,
+                          10,
+                        ) ||
                         shorten(item.address.toBase58())}
                     </strong>
                     <small>
