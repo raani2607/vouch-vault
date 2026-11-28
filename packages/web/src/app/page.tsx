@@ -57,8 +57,9 @@ import {
   type VestingSubmitInput,
 } from "@/components/VestingManager";
 import { TreasurySimulator } from "@/components/TreasurySimulator";
+import { Auditor } from "@/components/Auditor";
 
-type View = "overview" | "create" | "vesting" | "simulator";
+type View = "overview" | "create" | "vesting" | "simulator" | "auditor";
 
 export default function Home() {
   const walletState = useWallet();
@@ -554,7 +555,7 @@ export default function Home() {
           </p>
         </div>
         <div className="heroaside">
-          ZERO-BACKEND ARCHITECTURE
+          SOLANA STATE · OPTIONAL SERVER RESEARCH
           <br />
           <span className="mono">Anchor · SPL Token · Solana</span>
           <br />
@@ -583,7 +584,7 @@ export default function Home() {
       />
 
       <nav className="tabs" aria-label="Workspace views">
-        {(["overview", "create", "vesting", "simulator"] as View[]).map(
+        {(["overview", "auditor", "create", "vesting", "simulator"] as View[]).map(
           (item) => (
             <button
               type="button"
@@ -597,7 +598,9 @@ export default function Home() {
                   ? "Create startup token"
                   : item === "vesting"
                     ? "Vesting"
-                    : "Treasury simulator"}
+                    : item === "simulator"
+                      ? "Treasury simulator"
+                      : "AI Auditor"}
             </button>
           ),
         )}
@@ -677,6 +680,7 @@ export default function Home() {
       )}
 
       {view === "simulator" && <TreasurySimulator />}
+      {view === "auditor" && <Auditor />}
 
       <footer className="footer">
         <div>
