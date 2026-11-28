@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CheckIcon, CopyIcon } from "./Icons";
 
 export function CopyButton({
   value,
@@ -30,7 +31,8 @@ export function CopyButton({
       aria-label={`${label}: ${value}`}
       title={copied ? "Copied to clipboard" : `Copy ${value}`}
     >
-      {copied ? "Copied" : "Copy"}
+      {copied ? <CheckIcon size={11} /> : <CopyIcon size={11} />}
+      <span>{copied ? "Copied" : "Copy"}</span>
     </button>
   );
 }

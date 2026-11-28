@@ -18,11 +18,111 @@ import {
 } from "@/lib/chain";
 import { computeVestingTimeline, validateVestingForm } from "@/lib/lifecycle";
 import { CopyButton } from "./CopyButton";
+import { ArrowUpRightIcon, RefreshIcon, SparklesIcon } from "./Icons";
 
 function toLocalDateTimeInput(epochSeconds: number): string {
   const d = new Date(epochSeconds * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function VestingCurveChart({
+  cliffPct,
+  elapsedPct,
+  claimedPct,
+}: {
+  cliffPct: number;
+  elapsedPct: number;
+  claimedPct: number;
+}) {
+  const width = 320;
+  const height = 74;
+  const padX = 8;
+  const padY = 10;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+
+  const cliffX = padX + (Math.min(100, Math.max(0, cliffPct)) / 100) * innerW;
+  const nowX = padX + (Math.min(100, Math.max(0, elapsedPct)) / 100) * innerW;
+  const cliffY =
+    padY + innerH - (Math.min(100, Math.max(0, cliffPct)) / 100) * innerH;
+  const nowY =
+    elapsedPct < cliffPct
+      ? padY + innerH
+      : padY + innerH - (Math.min(100, Math.max(0, elapsedPct)) / 100) * innerH;
+  const endX = padX + innerW;
+  const baseY = padY + innerH;
+  const topY = padY;
+
+  const schedulePath =
+    cliffPct <= 0
+      ? `M ${padX} ${baseY} L ${endX} ${topY}`
+      : `M ${padX} ${baseY} L ${cliffX} ${baseY} L ${cliffX} ${cliffY} L ${endX} ${topY}`;
+
+  const areaPath =
+    cliffPct <= 0
+      ? `M ${padX} ${baseY} L ${endX} ${topY} L ${endX} ${baseY} Z`
+      : `M ${padX} ${baseY} L ${cliffX} ${baseY} L ${cliffX} ${cliffY} L ${endX} ${topY} L ${endX} ${baseY} Z`;
+
+  return (
+    <div className="vesting-curve-box">
+      <div className="vesting-curve-caption">
+        <span>Release schedule curve (0 → Cliff → Linear unlock)</span>
+        <span className="mono tabular">
+          Claimed {claimedPct.toFixed(1)}%
+        </span>
+      </div>
+      <svg
+        width="100%"
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        style={{ display: "block", height: 66 }}
+        aria-label="Cliff and linear vesting release curve"
+      >
+        <defs>
+          <linearGradient id="vest-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#14F195" stopOpacity="0.26" />
+            <stop offset="100%" stopColor="#14F195" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <line
+          x1={padX}
+          y1={baseY}
+          x2={endX}
+          y2={baseY}
+          stroke="rgba(148,163,184,0.22)"
+          strokeWidth="1"
+        />
+        <path d={areaPath} fill="url(#vest-area)" />
+        <path
+          d={schedulePath}
+          fill="none"
+          stroke="#14F195"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        {cliffPct > 0 && cliffPct < 100 && (
+          <line
+            x1={cliffX}
+            y1={topY}
+            x2={cliffX}
+            y2={baseY}
+            stroke="#F59E0B"
+            strokeWidth="1.25"
+            strokeDasharray="3 3"
+          />
+        )}
+        <circle
+          cx={nowX}
+          cy={nowY}
+          r="4.5"
+          fill="#38BDF8"
+          stroke="#070B12"
+          strokeWidth="1.5"
+        />
+      </svg>
+    </div>
+  );
 }
 
 export interface VestingSubmitInput {
@@ -265,7 +365,8 @@ export function VestingManager({
                     onClick={() => void generateScheduleId()}
                     disabled={busy}
                   >
-                    Generate 32-byte ID
+                    <SparklesIcon size={13} />
+                    <span>Generate 32-byte ID</span>
                   </button>
                 </div>
               </div>
@@ -440,7 +541,7 @@ export function VestingManager({
 
             <button
               type="submit"
-              className="primary"
+              className="primary emerald"
               disabled={
                 !connected ||
                 !programReady ||
@@ -474,7 +575,8 @@ export function VestingManager({
             onClick={onRefresh}
             disabled={isRefreshing}
           >
-            {isRefreshing ? "Refreshing…" : "Refresh"}
+            <RefreshIcon size={13} />
+            <span>{isRefreshing ? "Refreshing…" : "Refresh"}</span>
           </button>
         </div>
 
@@ -597,6 +699,12 @@ export function VestingManager({
                     </span>
                   </div>
 
+                  <VestingCurveChart
+                    cliffPct={timeline.cliffPct}
+                    elapsedPct={timeline.elapsedPct}
+                    claimedPct={timeline.claimedPct}
+                  />
+
                   <div className="vesting-bar-wrap">
                     <div
                       className="vesting-bar"
@@ -652,26 +760,26 @@ export function VestingManager({
                     </div>
                     <div className="detail">
                       <label>Total locked</label>
-                      <div className="tabular">
+                      <div className="tabular mono">
                         {formatUnits(uint(d.totalLocked), row.decimals)}
                       </div>
                     </div>
                     <div className="detail">
                       <label>Vested / claimed</label>
-                      <div className="tabular">
+                      <div className="tabular mono">
                         {formatUnits(totals.vested, row.decimals)} /{" "}
                         {formatUnits(totals.claimed, row.decimals)}
                       </div>
                     </div>
                     <div className="detail">
                       <label>Claimable now</label>
-                      <div className="tabular text-ok">
+                      <div className="tabular mono text-ok">
                         {formatUnits(totals.claimable, row.decimals)}
                       </div>
                     </div>
                     <div className="detail">
                       <label>Remaining locked</label>
-                      <div className="tabular">
+                      <div className="tabular mono">
                         {formatUnits(totals.remaining, row.decimals)}
                       </div>
                     </div>
@@ -679,11 +787,13 @@ export function VestingManager({
                       <label>Mint</label>
                       <div className="mono detail-row">
                         <a
+                          className="inline"
                           href={EXPLORER(d.mint.toBase58())}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {shorten(d.mint.toBase58(), 7, 5)} ↗
+                          {shorten(d.mint.toBase58(), 7, 5)}
+                          <ArrowUpRightIcon size={11} />
                         </a>
                         <CopyButton
                           value={d.mint.toBase58()}
@@ -722,7 +832,7 @@ export function VestingManager({
                       {row.beneficiaryAta.exists ? (
                         <span>
                           Your token account holds{" "}
-                          <b className="tabular">
+                          <b className="tabular mono">
                             {formatUnits(
                               row.beneficiaryAta.balance,
                               row.decimals,
@@ -742,12 +852,13 @@ export function VestingManager({
 
                   <div className="schedule-actions">
                     <a
-                      className="smallnote"
+                      className="smallnote inline"
                       href={EXPLORER(row.address.toBase58())}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Schedule account ↗
+                      <span>Schedule account</span>
+                      <ArrowUpRightIcon size={12} />
                     </a>
                     <div className="inline">
                       {!active && isAuthority && (
@@ -763,7 +874,7 @@ export function VestingManager({
                       {isBeneficiary && (
                         <button
                           type="button"
-                          className="quiet"
+                          className="primary emerald"
                           disabled={!active || totals.claimable === 0n || busy}
                           title={
                             !active

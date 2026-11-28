@@ -24,6 +24,7 @@ import {
   type TransactionPhase,
 } from "@/lib/transaction";
 import { CopyButton } from "./CopyButton";
+import { ArrowUpRightIcon, CheckIcon, SparklesIcon } from "./Icons";
 
 export interface CreateStartupSubmitInput {
   name: string;
@@ -32,6 +33,12 @@ export interface CreateStartupSubmitInput {
   decimals: number;
   allocationBase: bigint[];
 }
+
+const ALLOCATION_TEMPLATES = [
+  { label: "Balanced (40 / 20 / 20 / 20)", pcts: [40n, 20n, 20n, 20n] },
+  { label: "Community-First (30 / 15 / 35 / 20)", pcts: [30n, 15n, 35n, 20n] },
+  { label: "Team-Locked (25 / 15 / 20 / 40)", pcts: [25n, 15n, 20n, 40n] },
+] as const;
 
 export function CreateStartupWizard({
   connected,
@@ -149,6 +156,18 @@ export function CreateStartupWizard({
     });
   }, [signatures, busy]);
 
+  const applyAllocationTemplate = (pcts: readonly [bigint, bigint, bigint, bigint]) => {
+    if (!validDecimals || totalBase <= 0n) return;
+    if (allocationMode === "percent") {
+      setAllocInputs(pcts.map((p) => p.toString()));
+      return;
+    }
+    const buckets = pcts.map((p) => (totalBase * p) / 100n);
+    const sum = buckets.reduce((a, b) => a + b, 0n);
+    buckets[0] = (buckets[0] ?? 0n) + (totalBase - sum);
+    setAllocInputs(buckets.map((b) => formatUnits(b, decimals)));
+  };
+
   return (
     <section className="card create-wizard">
       <div className="wizard-top">
@@ -194,7 +213,7 @@ export function CreateStartupWizard({
               }
               aria-current={createStep === i + 1 ? "step" : undefined}
             >
-              <span>{createStep > i + 1 ? "✓" : i + 1}</span>
+              <span>{createStep > i + 1 ? <CheckIcon size={12} /> : i + 1}</span>
               {label}
             </button>
           ),
@@ -235,7 +254,7 @@ export function CreateStartupWizard({
                     ? "Already exists onchain"
                     : "Generate an identity"}
               </strong>
-              <small>
+              <small className="mono">
                 {startupId
                   ? `ID: ${startupId}`
                   : "Determines your startup’s unique on-chain PDA seed."}
@@ -255,7 +274,8 @@ export function CreateStartupWizard({
                   )
               }
             >
-              {startupId ? "Regenerate" : "Generate identity"}
+              <SparklesIcon size={13} />
+              <span>{startupId ? "Regenerate" : "Generate identity"}</span>
             </button>
           </div>
 
@@ -362,8 +382,8 @@ export function CreateStartupWizard({
               <div>
                 <strong>Token allocation</strong>
                 <small>
-                  Set each bucket explicitly. No default percentages are
-                  applied.
+                  Set each bucket explicitly or apply an optional template once
+                  supply is set.
                 </small>
               </div>
               <div
@@ -415,6 +435,21 @@ export function CreateStartupWizard({
                 </button>
               </div>
             </div>
+
+            {totalBase > 0n && validDecimals && (
+              <div className="preset-row" style={{ marginBottom: 12 }}>
+                {ALLOCATION_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    className="preset-btn"
+                    onClick={() => applyAllocationTemplate(tpl.pcts)}
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {BUCKET_METADATA.map((meta, index) => (
               <div className="allocation-item" key={meta.label}>
@@ -557,11 +592,14 @@ export function CreateStartupWizard({
           </details>
 
           <div className="notice">
-            <strong>7 SEQUENTIAL SIGNATURES REQUIRED</strong>
-            <span>
-              Each lifecycle step is signed and confirmed separately so partial
-              progress can always be resumed safely without double-minting.
-            </span>
+            <div className="notice-content">
+              <strong>7 SEQUENTIAL SIGNATURES REQUIRED</strong>
+              <span>
+                Each lifecycle step is signed and confirmed separately so
+                partial progress can always be resumed safely without
+                double-minting.
+              </span>
+            </div>
           </div>
 
           {(busy || signatures.length > 0) && (
@@ -578,11 +616,13 @@ export function CreateStartupWizard({
                     className={`stepper-item ${item.status}`}
                   >
                     <span className="stepper-dot">
-                      {item.status === "done"
-                        ? "✓"
-                        : item.status === "next"
-                          ? "…"
-                          : item.index + 1}
+                      {item.status === "done" ? (
+                        <CheckIcon size={12} />
+                      ) : item.status === "next" ? (
+                        "…"
+                      ) : (
+                        item.index + 1
+                      )}
                     </span>
                     <div className="stepper-row">
                       <div>
@@ -592,11 +632,13 @@ export function CreateStartupWizard({
                         <div className="inline">
                           <CopyButton value={item.sig} label="Copy signature" />
                           <a
+                            className="inline"
                             href={EXPLORER(item.sig, "tx")}
                             target="_blank"
                             rel="noreferrer"
                           >
-                            {shorten(item.sig, 7, 5)} ↗
+                            {shorten(item.sig, 7, 5)}
+                            <ArrowUpRightIcon size={11} />
                           </a>
                         </div>
                       )}
@@ -632,7 +674,7 @@ export function CreateStartupWizard({
         {createStep < 3 ? (
           <button
             type="button"
-            className="primary"
+            className="primary emerald"
             disabled={
               createStep === 1
                 ? !(validName && startupId && byteCount === 32 && !idCollision)
@@ -650,7 +692,7 @@ export function CreateStartupWizard({
         ) : (
           <button
             type="button"
-            className="primary"
+            className="primary emerald"
             disabled={
               !walletReady ||
               !validName ||

@@ -7,6 +7,7 @@ import {
   type TransactionPhase,
 } from "@/lib/transaction";
 import { CopyButton } from "./CopyButton";
+import { AlertTriangleIcon, ArrowUpRightIcon, CheckIcon, XIcon } from "./Icons";
 
 export function StatusBanner({
   error,
@@ -31,7 +32,10 @@ export function StatusBanner({
         <div className="error" role="alert">
           <div className="banner-head">
             <div>
-              <strong>Action needs attention</strong>
+              <div className="banner-title">
+                <AlertTriangleIcon size={15} />
+                <strong>Action needs attention</strong>
+              </div>
               <p className="banner-copy">{error}</p>
             </div>
             <button
@@ -40,7 +44,7 @@ export function StatusBanner({
               onClick={onDismissError}
               aria-label="Dismiss error message"
             >
-              ✕
+              <XIcon size={14} />
             </button>
           </div>
           {signatures.length > 0 && (
@@ -51,11 +55,13 @@ export function StatusBanner({
                   <div className="inline">
                     <CopyButton value={sig} label="Copy signature" />
                     <a
+                      className="inline"
                       href={EXPLORER(sig, "tx")}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {shorten(sig, 12, 10)} ↗
+                      {shorten(sig, 12, 10)}
+                      <ArrowUpRightIcon size={12} />
                     </a>
                   </div>
                 </div>
@@ -67,7 +73,8 @@ export function StatusBanner({
       {notice && (
         <div className="progressbox" role="status">
           <div className="banner-head">
-            <div>
+            <div className="banner-title">
+              <CheckIcon size={15} className="text-ok" />
               <b>{notice}</b>
               {!busy && phase !== "idle" && (
                 <span className="phase-pill">
@@ -81,7 +88,7 @@ export function StatusBanner({
               onClick={onDismissNotice}
               aria-label="Dismiss status notice"
             >
-              ✕
+              <XIcon size={14} />
             </button>
           </div>
           {signatures.length > 0 && (
@@ -92,11 +99,13 @@ export function StatusBanner({
                   <div className="inline">
                     <CopyButton value={sig} label="Copy signature" />
                     <a
+                      className="inline"
                       href={EXPLORER(sig, "tx")}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {shorten(sig, 12, 10)} ↗
+                      {shorten(sig, 12, 10)}
+                      <ArrowUpRightIcon size={12} />
                     </a>
                   </div>
                 </div>

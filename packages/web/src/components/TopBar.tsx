@@ -5,6 +5,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { CLUSTER } from "@/lib/config";
 import { shorten } from "@/lib/format";
 import { CopyButton } from "./CopyButton";
+import { VouchVaultLogo } from "./Icons";
 
 export function TopBar({
   connected,
@@ -22,8 +23,8 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="brand">
-        <div className="brandmark" aria-hidden="true">
-          V
+        <div className="brandmark">
+          <VouchVaultLogo size={22} />
         </div>
         <div>
           VOUCHVAULT<small>VERIFIABLE GROWTH CAPITAL</small>
@@ -33,6 +34,7 @@ export function TopBar({
         <span
           className={`network ${CLUSTER === "devnet" ? "devnet" : "localnet"}`}
         >
+          <span className="pulse-dot live" aria-hidden="true" />
           {CLUSTER === "devnet" ? "Solana Devnet" : "Localnet mode"}
         </span>
         {connected && walletAddress && (

@@ -21,7 +21,7 @@
   </a>
 </p>
 
-[Live Demo](https://vouch-vault-beta.vercel.app/) • [Devnet Explorer](https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet) • [Architecture](#3-system-architecture-zero-backend-chain-direct) • [Quickstart](#9-quickstart--local-verification)
+[Live Demo](https://vouch-vault-beta.vercel.app/) • [Devnet Explorer](https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet) • [Architecture](#3-system-architecture-chain-authoritative-optional-read-only-auditor) • [Quickstart](#9-quickstart--local-verification)
 
 </div>
 
@@ -52,9 +52,9 @@ Early-stage builders, student founders, and emerging-market startups face a stru
 
 ---
 
-## 3. System Architecture (Zero-Backend, Chain-Direct)
+## 3. System Architecture (Chain-Authoritative, Optional Read-Only Auditor)
 
-VouchVault has no application database or custodial server. The web client performs discovery, PDA derivation, lifecycle recovery, capped allocation transfers, vesting calculations, and fee simulations directly against Solana RPC. It reads mint controls, vault balances, schedules, and transaction activity for public inspection. The shared, strictly typed `@vouchvault/chain-config` package provides cluster guards, explorer URLs, and the deterministic fee math used by the simulator. Project display names remain browser-local rather than canonical on-chain metadata.
+The existing builder remains wallet-to-RPC for transactions and client-side lifecycle workflows. The optional AI Auditor adds a read-only Next.js server route: Firecrawl v2 extracts public claims, Devnet RPC returns token/program account state, deterministic TypeScript rules assign findings, and Groq function calling explains evidence and can retrieve transaction status. No database, Supabase project, wallet signing, token transfer, or program mutation is part of the Auditor. Project display names remain browser-local rather than canonical on-chain metadata.
 
 ```mermaid
 flowchart TB
@@ -62,6 +62,14 @@ flowchart TB
     UI["Public Verification, Builder Lifecycle, Distribution and Vesting Dashboard"]
     SIM["Deterministic Fee and Growth Treasury Simulator"]
     WALLET["Solana Wallet Adapter (Phantom and Solflare)"]
+  end
+
+  subgraph AuditorLayer["Optional Server-Side Auditor (read-only)"]
+    AUDITUI["AI Auditor UI"]
+    ROUTE["Bounded API Route"]
+    FIRECRAWL["Firecrawl v2 public claim extraction"]
+    GROQ["Groq tool-calling explanation"]
+    VERIFY["Deterministic comparison"]
   end
 
   subgraph SharedLayer["Shared Config and Generated Web IDL"]
@@ -84,6 +92,11 @@ flowchart TB
   UI --> IDL
   SIM --> MATH
   UI --> WALLET
+  AUDITUI --> ROUTE
+  ROUTE --> FIRECRAWL
+  ROUTE --> GROQ
+  ROUTE --> VERIFY
+  ROUTE -->|"Read only"| SolanaLayer
   WALLET -->|"Wallet-Signed Transactions"| PROG
   SharedLayer -->|"Direct RPC Reads and Genesis Verification"| SolanaLayer
   PROG --> MINT
@@ -295,6 +308,10 @@ vouch-vault/
 
 ## 9. Quickstart & Local Verification
 
+### AI Auditor configuration
+
+The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` to the server environment (for local development, use `packages/web/.env.local`; for Vercel, add them as server environment variables and redeploy). Do not prefix these values with `NEXT_PUBLIC_`. The local Firecrawl CLI login is separate from application credentials. Without both keys, the Auditor shows a setup error and existing on-chain product pages continue to work. See [AI Auditor architecture](docs/intelligence-architecture.md) and [Security notes](docs/security.md).
+
 ### Prerequisites
 
 - **Node.js** `>= 24 < 25` (`v24.22.0` recommended, see `.nvmrc`) & **pnpm** `12.11.2`
@@ -345,9 +362,9 @@ pnpm test:validator
 pnpm --filter @vouchvault/web dev
 ```
 
-Open `http://localhost:3000` to inspect live Devnet projects without a wallet, simulate growth treasury fee splits in the **Treasury simulator** tab, or connect Phantom/Solflare on Devnet to initialize a project, resume a lifecycle, distribute a capped amount from a market/startup/community vault, create and activate vesting, or claim vested tokens. Setup steps require separate wallet approvals; they are resumable, not one atomic transaction. The treasury fee simulator does not submit a swap or collect fees.
+Open `http://localhost:3000` to inspect live Devnet projects without a wallet, run the optional AI Auditor (when server keys are configured), simulate growth treasury fee splits in the **Treasury simulator** tab, or connect Phantom/Solflare on Devnet to initialize a project, resume a lifecycle, distribute a capped amount from a market/startup/community vault, create and activate vesting, or claim vested tokens. Setup steps require separate wallet approvals; they are resumable, not one atomic transaction. The treasury fee simulator does not submit a swap or collect fees.
 
-The deployed reference accounts can be independently checked with `node scripts/verify-reference-demo.mjs`. The Devnet deployment helper `scripts/devnet-reference-demo.mjs` uses external keypair paths; never copy private key contents into this repository. Both scripts verify the canonical Devnet genesis hash before any transaction-producing operation.
+The deployed reference accounts can be independently checked with `node scripts/verify-reference-demo.mjs`. The Devnet deployment helper `scripts/devnet-reference-demo.mjs` uses external keypair paths; never copy private key contents into this repository. Both scripts verify the canonical Devnet genesis hash before any transaction-producing operation. Auditor tests cover exact unit normalization, contradictory/missing claims, ambiguous allocation concepts, source injection as untrusted text, signed follow-up context, read-only agent restrictions, and private URL rejection. The optional live Devnet evidence-reader check is `VOUCHVAULT_LIVE_AUDITOR_TEST=1 pnpm --filter @vouchvault/web exec vitest run src/lib/auditor/solana.live.test.ts`. Live Firecrawl/Groq calls require the server keys above.
 
 Final recorded checks: 4 Rust unit tests, 35 shared package tests, 22 web tests, and 3 local-validator integration cases passed. TypeScript typecheck, lint, Rust formatting, Clippy, IDL consistency, and the Next.js production build passed. The repo-wide Prettier check still flags 20 files, mainly existing audit reports and generated files. No independent external security audit has been performed.
 
