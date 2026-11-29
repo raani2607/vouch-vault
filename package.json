@@ -33,6 +33,7 @@
     "devnet:preflight": "node scripts/devnet-preflight.mjs",
     "devnet:deploy": "bash scripts/deploy-devnet.sh",
     "growth:devnet:preflight": "node scripts/growth-devnet-preflight.mjs",
+    "growth:devnet:bootstrap": "node scripts/bootstrap-growth-devnet.mjs",
     "vusdc:devnet:verify": "node scripts/vusdc-devnet.mjs verify",
     "vusdc:devnet:create": "node scripts/vusdc-devnet.mjs create"
   },

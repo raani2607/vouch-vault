@@ -9,6 +9,7 @@ import {
 } from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
+  AuthorityType,
   createAssociatedTokenAccountIdempotent,
   createMint,
   getAccount,
@@ -17,6 +18,7 @@ import {
   getMinimumBalanceForRentExemptMint,
   getAssociatedTokenAddress,
   mintTo,
+  setAuthority,
   TOKEN_PROGRAM_ID,
 } from "@solana/spl-token";
 
@@ -123,11 +125,19 @@ const mint = await getMint(
   TOKEN_PROGRAM_ID,
 );
 assert.equal(mint.decimals, DECIMALS, "vUSDC mint must use six decimals.");
-assert.equal(
-  mint.mintAuthority?.toBase58(),
-  mintAuthority.publicKey.toBase58(),
-  "Mint authority does not match the dedicated test-token authority.",
-);
+if (mint.mintAuthority) {
+  assert.equal(
+    mint.mintAuthority.toBase58(),
+    mintAuthority.publicKey.toBase58(),
+    "Mint authority does not match the dedicated test-token authority.",
+  );
+} else {
+  assert.equal(
+    mint.supply,
+    INITIAL_SUPPLY,
+    "Mint authority may be absent only after the full fixed issuance.",
+  );
+}
 assert.equal(
   mint.freezeAuthority,
   null,
@@ -165,7 +175,7 @@ if (mode === "create" && mint.supply === 0n) {
   );
 }
 
-const finalMint = await getMint(
+let finalMint = await getMint(
   connection,
   mintAddress,
   "confirmed",
@@ -180,12 +190,28 @@ if (
     "Existing supply is neither zero nor the documented full issuance; refusing to mint or alter it.",
   );
 }
+if (mode === "create" && finalMint.mintAuthority) {
+  const revokeSignature = await setAuthority(
+    connection,
+    payer,
+    mintAddress,
+    mintAuthority,
+    AuthorityType.MintTokens,
+    null,
+    [],
+    { commitment: "confirmed" },
+    TOKEN_PROGRAM_ID,
+  );
+  console.log(`Mint authority revocation signature: ${revokeSignature}`);
+  finalMint = await getMint(connection, mintAddress, "finalized", TOKEN_PROGRAM_ID);
+}
 if (mode === "verify") {
   assert.equal(
-    finalMint.supply,
-    INITIAL_SUPPLY,
-    "vUSDC must have the documented fixed issuance.",
+    finalMint.mintAuthority,
+    null,
+    "vUSDC mint authority must be revoked after the fixed issuance.",
   );
+  assert.equal(finalMint.supply, INITIAL_SUPPLY, "vUSDC must have the documented fixed issuance.");
 }
 const treasury = await getAccount(
   connection,

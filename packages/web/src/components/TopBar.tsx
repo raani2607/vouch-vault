@@ -7,6 +7,7 @@ import { shorten } from "@/lib/format";
 import { CopyButton } from "./CopyButton";
 import { VouchVaultLogo } from "./Icons";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 export function TopBar({
   connected,
@@ -16,6 +17,7 @@ export function TopBar({
   walletAddress: string | null;
 }) {
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
   useEffect(() => {
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
@@ -33,9 +35,9 @@ export function TopBar({
       </div>
       <div className="topright">
         <nav className="product-nav" aria-label="Products">
-          <Link href="/">Home</Link>
-          <Link href="/tokenomics">Tokenomics Verifier</Link>
-          <Link className="growth-link" href="/growth">Growth</Link>
+          <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>Home</Link>
+          <Link href="/tokenomics" aria-current={pathname.startsWith("/tokenomics") ? "page" : undefined}>Tokenomics Verifier</Link>
+          <Link href="/growth" aria-current={pathname.startsWith("/growth") ? "page" : undefined}>Growth</Link>
         </nav>
         <span
           className={`network ${CLUSTER === "devnet" ? "devnet" : "localnet"}`}

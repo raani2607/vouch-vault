@@ -249,7 +249,17 @@ describe("VouchVault Growth local validator lifecycle", () => {
     await expectFailure(
       program.methods
         .fundCampaign()
-        .accountsStrict({ startup: startup.publicKey, config: configPda, campaign: paidCampaign, startupTokens, mint, vault: paidVault, tokenProgram: TOKEN_PROGRAM_ID, associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID, systemProgram: SystemProgram.programId })
+        .accountsStrict({
+          startup: startup.publicKey,
+          config: configPda,
+          campaign: paidCampaign,
+          startupTokens,
+          mint,
+          vault: paidVault,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
         .signers([startup])
         .rpc(),
     );
@@ -593,5 +603,17 @@ describe("VouchVault Growth local validator lifecycle", () => {
       ).toBase58(),
       paidVault.toBase58(),
     );
+  });
+});
+
+after(async () => {
+  const socket = provider.connection._rpcWebSocket;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 2_000);
+    socket.once("close", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    socket.close();
   });
 });

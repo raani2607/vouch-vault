@@ -24,14 +24,13 @@ function run(command, args, env) {
 }
 
 try {
-  const { Connection, Keypair } = await import("@solana/web3.js");
+  const { Keypair } = await import("@solana/web3.js");
   const generatedPayer = Keypair.generate();
   await writeFile(
     payerPath,
     JSON.stringify(Array.from(generatedPayer.secretKey)),
     { mode: 0o600 },
   );
-  const connection = new Connection(rpcUrl, "confirmed");
   const payer = Keypair.fromSecretKey(generatedPayer.secretKey);
   const programSource = await readFile(
     join(root, "programs/vouchvault-token/src/lib.rs"),
@@ -113,12 +112,47 @@ try {
   if (!healthy)
     throw new Error("local validator did not become healthy within 90 seconds");
 
-  const airdrop = await connection.requestAirdrop(
-    payer.publicKey,
+  let rpcId = 0;
+  const rpc = async (method, params) => {
+    const response = await fetch(rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+    });
+    const result = await response.json();
+    if (result.error)
+      throw new Error(`local RPC ${method} failed: ${result.error.message}`);
+    return result.result;
+  };
+  const airdrop = await rpc("requestAirdrop", [
+    payer.publicKey.toBase58(),
     10_000_000_000,
-  );
-  await connection.confirmTransaction(airdrop, "confirmed");
-  connection._rpcWebSocket.close();
+  ]);
+  let confirmed = false;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const status = (
+      await rpc("getSignatureStatuses", [
+        [airdrop],
+        { searchTransactionHistory: true },
+      ])
+    ).value[0];
+    if (status?.err)
+      throw new Error(
+        `local validator payer airdrop failed: ${JSON.stringify(status.err)}`,
+      );
+    if (
+      status?.confirmationStatus === "confirmed" ||
+      status?.confirmationStatus === "finalized"
+    ) {
+      confirmed = true;
+      break;
+    }
+    await delay(250);
+  }
+  if (!confirmed)
+    throw new Error(
+      "local validator payer airdrop was not confirmed within 15 seconds",
+    );
   const localEnv = {
     ANCHOR_PROVIDER_URL: rpcUrl,
     ANCHOR_WALLET: payerPath,
@@ -134,7 +168,6 @@ try {
       "./tsconfig.json",
       "-t",
       "1000000",
-      "--exit",
       "tests/**/*.ts",
     ],
     localEnv,

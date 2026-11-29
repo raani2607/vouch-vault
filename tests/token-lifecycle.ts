@@ -684,3 +684,15 @@ describe("VouchVault local validator token lifecycle", () => {
     );
   });
 });
+
+after(async () => {
+  const socket = provider.connection._rpcWebSocket;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 2_000);
+    socket.once("close", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    socket.close();
+  });
+});

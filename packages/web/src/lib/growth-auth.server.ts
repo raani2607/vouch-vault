@@ -1,10 +1,6 @@
 import "server-only";
 
-import {
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import { verifyWalletSignature } from "./growth-auth-crypto";
 
@@ -27,9 +23,43 @@ type SessionRow = { wallet: string; expires_at: string };
 
 function serviceConfig() {
   const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const modernKey = process.env.SUPABASE_SECRET_KEY;
+  const legacyKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = modernKey || legacyKey;
   const secret = process.env.VOUCHVAULT_SESSION_SECRET;
-  if (!url || !key || !secret || Buffer.byteLength(secret, "utf8") < 32)
+  const validModernKey = !!modernKey && modernKey.startsWith("sb_secret_");
+  const validLegacyKey =
+    !!legacyKey &&
+    (() => {
+      try {
+        const payload = legacyKey.split(".")[1];
+        return (
+          JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))
+            .role === "service_role"
+        );
+      } catch {
+        return false;
+      }
+    })();
+  const placeholder =
+    !secret ||
+    /^(change[-_ ]?me|development|dev[-_ ]?secret|secret|your[-_ ].*|example|test)$/i.test(
+      secret.trim(),
+    );
+  const entropyShape =
+    !!secret &&
+    Buffer.byteLength(secret, "utf8") >= 32 &&
+    /[A-Z]/.test(secret) &&
+    /[a-z]/.test(secret) &&
+    /[0-9]/.test(secret) &&
+    /[^A-Za-z0-9]/.test(secret);
+  if (
+    !url ||
+    !key ||
+    !(validModernKey || (!modernKey && validLegacyKey)) ||
+    placeholder ||
+    !entropyShape
+  )
     throw new Error("Wallet authentication is not configured.");
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" && parsed.hostname !== "localhost")
@@ -51,7 +81,8 @@ async function db<T>(path: string, init: RequestInit = {}): Promise<T> {
     },
     signal: AbortSignal.timeout(5_000),
   });
-  if (!response.ok) throw new Error("Wallet authentication storage is unavailable.");
+  if (!response.ok)
+    throw new Error("Wallet authentication storage is unavailable.");
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;
@@ -95,7 +126,8 @@ export async function createWalletChallenge(
     throw new Error("Request origin could not be verified.");
   const domain = new URL(origin).host;
   const cluster = process.env.NEXT_PUBLIC_VOUCHVAULT_CLUSTER ?? "devnet";
-  if (cluster !== "devnet") throw new Error("Wallet sign-in is enabled for Devnet only.");
+  if (cluster !== "devnet")
+    throw new Error("Wallet sign-in is enabled for Devnet only.");
 
   const nonce = randomBytes(32).toString("base64url");
   const nonceHash = createHmac("sha256", secret).update(nonce).digest("hex");
@@ -138,7 +170,11 @@ export async function createWalletChallenge(
   return { wallet, nonce, message, expiresAt: expiresAt.toISOString() };
 }
 
-async function consumeRateLimit(key: string, limit: number, windowSeconds: number) {
+async function consumeRateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+) {
   const result = await db<boolean>("rpc/consume_growth_rate_limit", {
     method: "POST",
     body: JSON.stringify({
@@ -150,6 +186,20 @@ async function consumeRateLimit(key: string, limit: number, windowSeconds: numbe
   return result;
 }
 
+export async function consumeGrowthActionRateLimit(
+  wallet: string,
+  action: string,
+  limit: number,
+  windowSeconds: number,
+) {
+  const { secret } = serviceConfig();
+  return consumeRateLimit(
+    hashRateKey(action, wallet, secret),
+    limit,
+    windowSeconds,
+  );
+}
+
 export async function authenticateWallet(
   request: Request,
   walletValue: string,
@@ -158,16 +208,25 @@ export async function authenticateWallet(
 ) {
   const { secret } = serviceConfig();
   const wallet = new PublicKey(walletValue).toBase58();
-  if (!/^[A-Za-z0-9_-]{43}$/.test(nonce)) throw new Error("Challenge is invalid or expired.");
-  if (!/^[A-Za-z0-9_-]{86}$/.test(signatureValue)) throw new Error("Wallet signature is invalid.");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(nonce))
+    throw new Error("Challenge is invalid or expired.");
+  if (!/^[A-Za-z0-9_-]{86}$/.test(signatureValue))
+    throw new Error("Wallet signature is invalid.");
   const nonceHash = createHmac("sha256", secret).update(nonce).digest("hex");
   const origin = new URL(request.url).origin;
   const rows = await db<ChallengeRow[]>(
     `wallet_challenges?select=nonce_hash,wallet,domain,origin,cluster,issued_at,expires_at,used_at&nonce_hash=eq.${encodeURIComponent(bytea(nonceHash))}&wallet=eq.${encodeURIComponent(wallet)}&used_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`,
   );
   const challenge = rows[0];
-  if (!challenge || challenge.origin !== origin || challenge.cluster !== "devnet")
-    throw new Error("Challenge is invalid, expired or bound to a different origin.");
+  if (
+    !challenge ||
+    challenge.origin !== origin ||
+    challenge.domain !== new URL(origin).host ||
+    challenge.cluster !== "devnet"
+  )
+    throw new Error(
+      "Challenge is invalid, expired or bound to a different origin.",
+    );
   const message = [
     "VouchVault Growth wallet ownership challenge",
     `Domain: ${challenge.domain}`,
@@ -184,7 +243,7 @@ export async function authenticateWallet(
     throw new Error("Wallet signature did not verify.");
 
   const claimed = await db<ChallengeRow[]>(
-    `wallet_challenges?nonce_hash=eq.${encodeURIComponent(bytea(nonceHash))}&used_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=nonce_hash`,
+    `wallet_challenges?nonce_hash=eq.${encodeURIComponent(bytea(nonceHash))}&wallet=eq.${encodeURIComponent(wallet)}&domain=eq.${encodeURIComponent(challenge.domain)}&origin=eq.${encodeURIComponent(origin)}&cluster=eq.devnet&used_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=nonce_hash`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
@@ -195,12 +254,18 @@ export async function authenticateWallet(
 
   const now = new Date();
   const sessionId = randomBytes(32).toString("base64url");
-  const sessionHash = createHmac("sha256", secret).update(sessionId).digest("hex");
+  const sessionHash = createHmac("sha256", secret)
+    .update(sessionId)
+    .digest("hex");
   const expiresAt = new Date(now.getTime() + SESSION_SECONDS * 1000);
   await db<unknown>("wallet_identities?on_conflict=wallet", {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ wallet, last_seen_at: now.toISOString(), revoked_at: null }),
+    body: JSON.stringify({
+      wallet,
+      last_seen_at: now.toISOString(),
+      revoked_at: null,
+    }),
   });
   await db<unknown>("wallet_sessions", {
     method: "POST",
@@ -218,7 +283,9 @@ export async function authenticateWallet(
 
 function parseCookie(request: Request) {
   const value = request.headers.get("cookie") ?? "";
-  const cookie = value.split(";").map((item) => item.trim())
+  const cookie = value
+    .split(";")
+    .map((item) => item.trim())
     .find((item) => item.startsWith(`${SESSION_COOKIE}=`));
   return cookie?.slice(SESSION_COOKIE.length + 1) ?? null;
 }
@@ -227,19 +294,41 @@ export async function getGrowthWalletSession(request: Request) {
   const { secret } = serviceConfig();
   const value = parseCookie(request);
   const [sessionId, signature, extra] = value?.split(".") ?? [];
-  if (!sessionId || !signature || extra || !/^[A-Za-z0-9_-]{43}$/.test(sessionId)) return null;
+  if (
+    !sessionId ||
+    !signature ||
+    extra ||
+    !/^[A-Za-z0-9_-]{43}$/.test(sessionId)
+  )
+    return null;
   const expected = hmac(sessionId, secret);
   const received = Buffer.from(signature, "base64url");
-  if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
-  const sessionHash = createHmac("sha256", secret).update(sessionId).digest("hex");
+  if (
+    received.length !== expected.length ||
+    !timingSafeEqual(received, expected)
+  )
+    return null;
+  const sessionHash = createHmac("sha256", secret)
+    .update(sessionId)
+    .digest("hex");
   const rows = await db<SessionRow[]>(
     `wallet_sessions?select=wallet,expires_at&session_hash=eq.${encodeURIComponent(bytea(sessionHash))}&revoked_at=is.null&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&limit=1`,
   );
-  return rows[0] ? { wallet: rows[0].wallet, expiresAt: rows[0].expires_at } : null;
+  return rows[0]
+    ? { wallet: rows[0].wallet, expiresAt: rows[0].expires_at }
+    : null;
 }
 
 export async function requireGrowthWalletSession(request: Request) {
-  if (!sameOrigin(request)) throw new Error("Request origin is not allowed.");
+  const origin = request.headers.get("origin");
+  if (
+    request.method !== "GET" &&
+    request.method !== "HEAD" &&
+    !sameOrigin(request)
+  )
+    throw new Error("Request origin is not allowed.");
+  if (origin && !sameOrigin(request))
+    throw new Error("Request origin is not allowed.");
   const session = await getGrowthWalletSession(request);
   if (!session) throw new Error("A verified wallet session is required.");
   return session;
@@ -252,11 +341,20 @@ export async function revokeGrowthWalletSession(request: Request) {
   if (!sessionId || !signature || extra) return;
   const expected = hmac(sessionId, secret);
   const received = Buffer.from(signature, "base64url");
-  if (received.length !== expected.length || !timingSafeEqual(received, expected)) return;
-  const sessionHash = createHmac("sha256", secret).update(sessionId).digest("hex");
+  if (
+    received.length !== expected.length ||
+    !timingSafeEqual(received, expected)
+  )
+    return;
+  const sessionHash = createHmac("sha256", secret)
+    .update(sessionId)
+    .digest("hex");
   await db<unknown>(
     `wallet_sessions?session_hash=eq.${encodeURIComponent(bytea(sessionHash))}&revoked_at=is.null`,
-    { method: "PATCH", body: JSON.stringify({ revoked_at: new Date().toISOString() }) },
+    {
+      method: "PATCH",
+      body: JSON.stringify({ revoked_at: new Date().toISOString() }),
+    },
   );
 }
 

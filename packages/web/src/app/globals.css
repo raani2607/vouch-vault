@@ -209,24 +209,53 @@ a:focus-visible {
   flex-wrap: wrap;
 }
 
-.growth-link {
+.product-nav {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
-  color: var(--teal);
-  background: var(--teal-soft);
-  border: 1px solid var(--teal-border);
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(8, 14, 25, 0.68);
 }
 
-.growth-link:hover {
+.product-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.product-nav a:hover {
   color: var(--text);
-  background: rgba(20, 241, 149, 0.2);
+  background: rgba(255, 255, 255, 0.055);
   text-decoration: none;
+}
+
+.product-nav a[aria-current="page"] {
+  color: var(--text);
+  background: linear-gradient(135deg, rgba(20, 241, 149, 0.14), rgba(0, 209, 255, 0.1));
+  border-color: rgba(20, 241, 149, 0.22);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.055);
+}
+
+.product-nav a:last-child {
+  color: var(--teal);
+}
+
+.product-nav a:last-child[aria-current="page"] {
+  color: var(--text);
 }
 
 .network {

@@ -39,13 +39,15 @@ Growth is a separate startup-distribution product. Startups commit fixed campaig
 | vUSDC mint address       | `7dJaRYQYfnP4RaxTgeMy6dnacCyUyfzcv5Xy3GBHGMGs` — offline keypair; not created on-chain                                                                                                                                       |
 | vUSDC setup              | Standard SPL Token, six decimals, planned fixed issuance 100,000 vUSDC; no public mint faucet                                                                                                                                |
 | Allowed asset            | vUSDC test mint only, when initialized; it is not USDC, a stablecoin, redeemable, or backed by USD                                                                                                                           |
-| Devnet deployment        | Not run. The current read-only preflight estimates 2.06250052 SOL including SBF rent, mint, four token accounts, profiles, GlobalConfig, campaign and reserved fees/wallet funding, within the authorized 2.5 SOL ceiling. |
+| Devnet deployment        | Not run. The historical read-only preflight estimated 2.063638440 SOL, below the authorized 2.5 SOL ceiling; this estimate must be recalculated against the final artifact and accounts before funding. |
 | Local verification       | `pnpm test:validator` deploys both programs to a disposable local validator and runs the existing token lifecycle plus Growth funding, payout/refund and negative authorization cases                                |
 | Settlement policy       | Creator signature is required before exact-budget funding. Resolver may release or refund; after exactly seven days without resolver action, anyone may execute the fixed 50/50 split, with any odd base unit returned to startup. |
-| Supabase metadata        | Three additive migrations are applied. Tables use RLS; browser roles have no direct table privileges. Server wallet-auth and campaign-draft/discovery routes exist, but Supabase application reads/writes still need an end-to-end test with server credentials. |
-| Evidence and AI          | Growth evidence currently stores participant-submitted hashes on-chain. Growth URL retrieval, provenance storage and AI review are not implemented. The existing Tokenomics Auditor remains separate and read-only.                  |
+| Supabase metadata        | Four additive migrations are applied to the linked project. RLS is enabled and client roles have no direct table privileges. Live signed-wallet challenge, session, and logout reads/writes passed locally against Supabase. |
+| Proposal and evidence    | Authenticated proposal persistence and startup selection reconciliation are implemented. Evidence uses bounded HTTPS retrieval with DNS/IP and redirect validation, stores provenance and content hashes, and reconciles successful on-chain evidence submissions. |
+| Campaign reports         | Authenticated campaign reports snapshot chain state, transaction signatures, evidence references, and accounting totals. The chain remains authoritative for funds and settlement. |
+| Evidence and AI          | Retrieval establishes reachability at a recorded time; it does not establish authorship or truth. Optional bounded Groq explanations are separate from deterministic evidence and human wallet decisions. |
 
-vUSDC may appear only as **DEVNET TEST TOKEN**. It has no real-world value. This software is not ready for Mainnet or real-money campaigns and has not received an independent security audit. The current production deployment still serves an older site: its `/tokenomics` and `/growth` routes return 404. No Vercel deployment has been made.
+vUSDC may appear only as **DEVNET TEST TOKEN**. It has no real-world value. This software is not ready for Mainnet or real-money campaigns and has not received an independent security audit. A Production deployment is listed in the linked Vercel project, but it is protected by SSO and was not released by this work. Its route checks were inconclusive; no deployment ID for a release from this work exists.
 
 ### Growth program and local demo setup
 
@@ -56,9 +58,9 @@ pnpm dev:devnet
 node scripts/test-local-validator.mjs
 ```
 
-Build the separate program with `anchor build --program-name vouchvault_growth --tools-version v1.57`. The Growth program keypair is stored outside the checkout; `target/deploy/vouchvault_growth-keypair.json` is an ignored symlink to that external file. Generated Growth IDL and TypeScript types are in `packages/web/src/generated/`.
+The separate Growth program is deployed to Devnet at `CBaXRnfCpbwwoUb6dKdvkM4BdCcr2tkFGzo3aMjmQCZU`; it has its own upgrade key and does not use the Tokenomics program as an escrow authority. The Growth program keypair is stored outside the checkout; `target/deploy/vouchvault_growth-keypair.json` is an ignored symlink to that external file. Generated Growth IDL and TypeScript types are in `packages/web/src/generated/`.
 
-The vUSDC setup script is repeatable and fixed-supply. It reads keypair **paths** only; never paste secret bytes into a command, environment example, report, or repository file. The mint authority and payer paths must be separate from the Growth program upgrade key. Current offline addresses and the no-deployment status are in [`audit/growth-implementation/00_BASELINE_AND_ENVIRONMENT.md`](audit/growth-implementation/00_BASELINE_AND_ENVIRONMENT.md).
+The vUSDC setup script is repeatable and fixed-supply. vUSDC is deployed on Devnet as a standard SPL token with six decimals, 100,000 supply, revoked mint authority and no freeze authority; it is a test asset and is not redeemable for dollars. The former mint authority remains a separate treasury owner. The setup script reads keypair **paths** only; never paste secret bytes into a command, environment example, report, or repository file. Deployment and account evidence are in [`audit/growth-implementation/09_DEVNET_DEPLOYMENT_MANIFEST.md`](audit/growth-implementation/09_DEVNET_DEPLOYMENT_MANIFEST.md).
 
 ```bash
 export ANCHOR_WALLET=/absolute/path/outside/repository/growth-deployer.json
@@ -69,7 +71,9 @@ pnpm vusdc:devnet:verify
 # payer already has sufficient Devnet SOL and aggregate spending remains within 2.5 SOL.
 ```
 
-Growth server routes require `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `VOUCHVAULT_SESSION_SECRET` in server-only environments. Do not expose them through `NEXT_PUBLIC_` variables. The current Vercel production project does not have these three variables, so authenticated campaign persistence is not enabled there and a release must wait for those names to be configured.
+The Growth Devnet bootstrap command initializes the GlobalConfig with a separate resolver and creates funded startup/creator test profiles from external keypair files. The generated test wallets remain in `/home/farmers-boy/.config/solana/`; their public addresses and profile PDAs are listed in the deployment manifest. The user will create and test campaign records through the authenticated application.
+
+Growth server routes require `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (preferred) or the backward-compatible `SUPABASE_SERVICE_ROLE_KEY`, and `VOUCHVAULT_SESSION_SECRET` in server-only environments. Never expose privileged keys through `NEXT_PUBLIC_` variables. Next.js runs from `packages/web`, so local web secrets belong in `packages/web/.env.local`; the repository-root `.env.local` is not loaded by that app. Vercel production environment inspection on 2026-11-29 confirmed `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, and `VOUCHVAULT_SESSION_SECRET` are configured. The application reads `SUPABASE_URL` only in a server-only module and does not use `NEXT_PUBLIC_SUPABASE_URL`.
 
 For a local-validator transaction demo use `pnpm test:validator`; it exercises a complete local campaign lifecycle with generated test wallets and an ephemeral test mint. It does not create Devnet balances or prove Devnet deployment. Read deployed state with Solana CLI/RPC only after the manifest has real Devnet addresses and signatures.
 
@@ -362,7 +366,7 @@ The Auditor is optional and its secrets are server-only. Add `FIRECRAWL_API_KEY`
 
 For reliability, configure an optional `NEXT_PUBLIC_VOUCHVAULT_RPC_URL` with an HTTPS Devnet endpoint. This URL is public in the browser bundle, so restrict it by origin and usage in the RPC provider dashboard; do not put a server-only secret in it. The app verifies the Devnet genesis hash before enabling wallet transactions. Without an override it uses the public Devnet endpoint, which can rate-limit bursts of directory and activity reads.
 
-Vercel production configuration requires `NEXT_PUBLIC_VOUCHVAULT_CLUSTER=devnet`, `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and optionally `GROQ_MODEL` and `NEXT_PUBLIC_VOUCHVAULT_RPC_URL`. Supabase is not integrated and has no required application variables. See [AI Auditor architecture](docs/intelligence-architecture.md), [security notes](docs/security.md), and [production readiness evidence](audit/production-readiness/).
+Vercel production configuration requires `NEXT_PUBLIC_VOUCHVAULT_CLUSTER=devnet`, `FIRECRAWL_API_KEY`, `GROQ_API_KEY`, and the server-only Growth variables `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`), and `VOUCHVAULT_SESSION_SECRET`; `GROQ_MODEL` and `NEXT_PUBLIC_VOUCHVAULT_RPC_URL` are optional. See [AI Auditor architecture](docs/intelligence-architecture.md), [security notes](docs/security.md), and [Growth release evidence](audit/growth-implementation/11_FINAL_RELEASE_AND_VERIFICATION.md).
 
 ### Prerequisites
 
