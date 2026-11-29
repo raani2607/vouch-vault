@@ -1,10 +1,10 @@
 <div align="center">
 
-# VouchVault
+# VouchVault — Verifiable Startup Distribution
 
-**Verifiable Growth Capital & Programmable Attention Treasuries on Solana.**
+**Fund growth. Verify campaigns. Prove where the money went.**
 
-_Turn community conviction into fixed-supply token allocations and verifiable on-chain vesting, with transparent evidence instead of promises._
+_VouchVault pairs programmable campaign escrows and milestone payouts with fixed-supply tokenomics verification on Solana giving startups and creators auditable proof of spend and delivery while keeping the existing Devnet tokenomics program intact and independently addressable_
 
 <p>
   <a href="https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet">
@@ -21,9 +21,57 @@ _Turn community conviction into fixed-supply token allocations and verifiable on
   </a>
 </p>
 
-[Live Demo](https://vouch-vault-beta.vercel.app/) • [Devnet Explorer](https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet) • [Architecture](#3-system-architecture-chain-authoritative-optional-read-only-auditor) • [Quickstart](#9-quickstart--local-verification)
+[Live Demo](https://vouch-vault-beta.vercel.app/) • [Growth local route](http://localhost:3000/growth) • [Tokenomics program](https://explorer.solana.com/address/3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet?cluster=devnet) • [Quickstart](#9-quickstart--local-verification)
 
 </div>
+
+---
+
+## VouchVault Growth — current implementation status
+
+Growth is a separate startup-distribution product. Startups commit fixed campaign terms and a test budget; a selected creator proposes and submits evidence; a startup or configured resolver signs a permitted settlement. The Growth program controls campaign-specific escrow. The Tokenomics Verifier and its deployed program remain separate and unchanged.
+
+**Growth remains an unlaunched Devnet demonstration.** Its program and vUSDC are not deployed, and there is no Devnet campaign, distribution, payout, or refund to report. The Growth UI checks on-chain deployment and configuration before enabling program operations. No Devnet transfer or program transaction has been made in this release phase.
+
+| Growth item              | Current value/status                                                                                                                                                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Growth Anchor program ID | `CBaXRnfCpbwwoUb6dKdvkM4BdCcr2tkFGzo3aMjmQCZU` — built locally; not deployed                                                                                                                                                  |
+| vUSDC mint address       | `7dJaRYQYfnP4RaxTgeMy6dnacCyUyfzcv5Xy3GBHGMGs` — offline keypair; not created on-chain                                                                                                                                       |
+| vUSDC setup              | Standard SPL Token, six decimals, planned fixed issuance 100,000 vUSDC; no public mint faucet                                                                                                                                |
+| Allowed asset            | vUSDC test mint only, when initialized; it is not USDC, a stablecoin, redeemable, or backed by USD                                                                                                                           |
+| Devnet deployment        | Not run. The current read-only preflight estimates 2.06250052 SOL including SBF rent, mint, four token accounts, profiles, GlobalConfig, campaign and reserved fees/wallet funding, within the authorized 2.5 SOL ceiling. |
+| Local verification       | `pnpm test:validator` deploys both programs to a disposable local validator and runs the existing token lifecycle plus Growth funding, payout/refund and negative authorization cases                                |
+| Settlement policy       | Creator signature is required before exact-budget funding. Resolver may release or refund; after exactly seven days without resolver action, anyone may execute the fixed 50/50 split, with any odd base unit returned to startup. |
+| Supabase metadata        | Three additive migrations are applied. Tables use RLS; browser roles have no direct table privileges. Server wallet-auth and campaign-draft/discovery routes exist, but Supabase application reads/writes still need an end-to-end test with server credentials. |
+| Evidence and AI          | Growth evidence currently stores participant-submitted hashes on-chain. Growth URL retrieval, provenance storage and AI review are not implemented. The existing Tokenomics Auditor remains separate and read-only.                  |
+
+vUSDC may appear only as **DEVNET TEST TOKEN**. It has no real-world value. This software is not ready for Mainnet or real-money campaigns and has not received an independent security audit. The current production deployment still serves an older site: its `/tokenomics` and `/growth` routes return 404. No Vercel deployment has been made.
+
+### Growth program and local demo setup
+
+```bash
+pnpm install
+pnpm dev:devnet
+# Open http://localhost:3000/growth
+node scripts/test-local-validator.mjs
+```
+
+Build the separate program with `anchor build --program-name vouchvault_growth --tools-version v1.57`. The Growth program keypair is stored outside the checkout; `target/deploy/vouchvault_growth-keypair.json` is an ignored symlink to that external file. Generated Growth IDL and TypeScript types are in `packages/web/src/generated/`.
+
+The vUSDC setup script is repeatable and fixed-supply. It reads keypair **paths** only; never paste secret bytes into a command, environment example, report, or repository file. The mint authority and payer paths must be separate from the Growth program upgrade key. Current offline addresses and the no-deployment status are in [`audit/growth-implementation/00_BASELINE_AND_ENVIRONMENT.md`](audit/growth-implementation/00_BASELINE_AND_ENVIRONMENT.md).
+
+```bash
+export ANCHOR_WALLET=/absolute/path/outside/repository/growth-deployer.json
+export VUSDC_MINT_KEYPAIR=/absolute/path/outside/repository/vusdc-mint.json
+export VUSDC_AUTHORITY_KEYPAIR=/absolute/path/outside/repository/vusdc-authority.json
+pnpm vusdc:devnet:verify
+# `pnpm vusdc:devnet:create` creates the bounded supply only if the configured
+# payer already has sufficient Devnet SOL and aggregate spending remains within 2.5 SOL.
+```
+
+Growth server routes require `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `VOUCHVAULT_SESSION_SECRET` in server-only environments. Do not expose them through `NEXT_PUBLIC_` variables. The current Vercel production project does not have these three variables, so authenticated campaign persistence is not enabled there and a release must wait for those names to be configured.
+
+For a local-validator transaction demo use `pnpm test:validator`; it exercises a complete local campaign lifecycle with generated test wallets and an ephemeral test mint. It does not create Devnet balances or prove Devnet deployment. Read deployed state with Solana CLI/RPC only after the manifest has real Devnet addresses and signatures.
 
 ---
 

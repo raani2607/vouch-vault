@@ -1,5 +1,5 @@
 [workspace]
-members = ["programs/vouchvault-token"]
+members = ["programs/vouchvault-token", "programs/vouchvault-growth"]
 resolver = "2"
 
 [workspace.package]

@@ -6,6 +6,7 @@ import { CLUSTER } from "@/lib/config";
 import { shorten } from "@/lib/format";
 import { CopyButton } from "./CopyButton";
 import { VouchVaultLogo } from "./Icons";
+import Link from "next/link";
 
 export function TopBar({
   connected,
@@ -27,10 +28,15 @@ export function TopBar({
           <VouchVaultLogo size={22} />
         </div>
         <div>
-          VOUCHVAULT<small>VERIFIABLE GROWTH CAPITAL</small>
+          VOUCHVAULT<small>VERIFIABLE STARTUP DISTRIBUTION</small>
         </div>
       </div>
       <div className="topright">
+        <nav className="product-nav" aria-label="Products">
+          <Link href="/">Home</Link>
+          <Link href="/tokenomics">Tokenomics Verifier</Link>
+          <Link className="growth-link" href="/growth">Growth</Link>
+        </nav>
         <span
           className={`network ${CLUSTER === "devnet" ? "devnet" : "localnet"}`}
         >

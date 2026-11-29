@@ -43,6 +43,19 @@ try {
   const idl = JSON.parse(await readFile(idlPath, "utf8"));
   idl.address = programId;
   await writeFile(idlPath, `${JSON.stringify(idl, null, 2)}\n`);
+  const growthProgramSource = await readFile(
+    join(root, "programs/vouchvault-growth/src/lib.rs"),
+    "utf8",
+  );
+  const growthProgramId = growthProgramSource.match(
+    /declare_id!\("([^"]+)"\)/,
+  )?.[1];
+  if (!growthProgramId)
+    throw new Error("could not read the declared Growth program ID");
+  const growthIdlPath = join(root, "target/idl/vouchvault_growth.json");
+  const growthIdl = JSON.parse(await readFile(growthIdlPath, "utf8"));
+  growthIdl.address = growthProgramId;
+  await writeFile(growthIdlPath, `${JSON.stringify(growthIdl, null, 2)}\n`);
   validator = spawn(
     "solana-test-validator",
     [
@@ -59,6 +72,10 @@ try {
       "--upgradeable-program",
       programId,
       join(root, "target/deploy/vouchvault_token.so"),
+      payerPath,
+      "--upgradeable-program",
+      growthProgramId,
+      join(root, "target/deploy/vouchvault_growth.so"),
       payerPath,
     ],
     {

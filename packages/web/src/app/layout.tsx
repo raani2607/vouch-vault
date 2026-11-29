@@ -4,9 +4,11 @@ import "@solana/wallet-adapter-react-ui/styles.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: "VouchVault | Verifiable Growth Capital & Attention Treasuries",
+  metadataBase: new URL("https://vouch-vault-beta.vercel.app"),
+  title: "VouchVault | Verifiable Startup Distribution",
   description:
-    "VouchVault fixed-supply token lifecycle, vesting escrows, deterministic fee economics, and AI on-chain auditor on Solana.",
+    "Fund growth. Verify campaigns. Prove where the money went. VouchVault combines a Solana tokenomics verifier with separate Devnet campaign escrow.",
+  alternates: { canonical: "/" },
 };
 
 export const viewport: Viewport = {

@@ -7,9 +7,11 @@ skip-lint = false
 
 [programs.localnet]
 vouchvault_token = "3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet"
+vouchvault_growth = "CBaXRnfCpbwwoUb6dKdvkM4BdCcr2tkFGzo3aMjmQCZU"
 
 [programs.devnet]
 vouchvault_token = "3RV7NRVSTabzrkuKywR3YNXazG8JSJcDo1v6BbD9Nwet"
+vouchvault_growth = "CBaXRnfCpbwwoUb6dKdvkM4BdCcr2tkFGzo3aMjmQCZU"
 
 [provider]
 cluster = "Localnet"

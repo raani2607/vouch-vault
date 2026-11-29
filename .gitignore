@@ -1,6 +1,7 @@
-# Local audit reports and internal docs — not for public tracking
+# Local audit reports, internal docs, and agent skill files — not for public tracking
 audit/
 docs/
+.agents/
 
 node_modules/
 dist/
